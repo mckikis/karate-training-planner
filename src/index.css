@@ -150,14 +150,27 @@ textarea {
 
 .tab.active {
   color: var(--text);
-  border-top-color: var(--accent);
+}
+
+/* one line for all tabs: it slides from the old tab to the new one */
+.tab-indicator {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: calc(100% / 3);
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s;
+  pointer-events: none;
 }
 
 /* ---------- Top bar ---------- */
 
 .topbar {
   display: grid;
-  grid-template-columns: 48px 1fr auto;
+  /* the same width left and right, so the title is in the middle of the screen */
+  grid-template-columns: minmax(48px, 1fr) minmax(0, auto) minmax(48px, 1fr);
   align-items: center;
   min-height: 48px;
   margin-bottom: 8px;
@@ -2010,4 +2023,864 @@ button.plan-row:focus-visible {
 
 .page-form > .variant-of {
   margin: 0 0 14px;
+}
+
+/* ---------- Volume of the timer (Settings) – like on iPhone, a thick line ---------- */
+
+.volume-title {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.volume-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.volume-slider {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+  height: 44px; /* touch area; the line itself is thinner */
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.volume-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
+}
+
+.volume-slider::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
+}
+
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.volume-value {
+  min-width: 48px;
+  text-align: right;
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Ready-made timers (Časomiera) ---------- */
+
+:root {
+  --preset-tabata: #e07a2e;
+  --preset-fight: #d64560;
+  --preset-atoshi: #3d7be0;
+  --preset-pause: #287c4e;
+}
+
+.presets {
+  margin-top: 24px;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.preset {
+  --preset: var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 88px;
+  padding: 12px;
+  border: 2px solid color-mix(in srgb, var(--preset) 70%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--preset) 16%, var(--card));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset-on {
+  border-color: var(--preset);
+  background: color-mix(in srgb, var(--preset) 38%, var(--card));
+}
+
+.preset-pause { --preset: var(--preset-pause); }
+.preset-tabata { --preset: var(--preset-tabata); }
+.preset-fight1,
+.preset-fight2 { --preset: var(--preset-fight); }
+.preset-atoshi { --preset: var(--preset-atoshi); }
+
+.preset-icon {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.preset-name {
+  font-weight: 700;
+}
+
+.preset-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.preset-banner {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--preset);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--preset) 25%, transparent);
+}
+
+/* ---------- Equipment of an exercise ---------- */
+
+:root {
+  --dot-karate: #e5484d;
+  --dot-strength: #3e8cf0;
+  --dot-plyo: #3fbf6f;
+  --dot-other: #f2c230;
+}
+
+.dot-karate { --dot: var(--dot-karate); }
+.dot-strength { --dot: var(--dot-strength); }
+.dot-plyo { --dot: var(--dot-plyo); }
+.dot-other { --dot: var(--dot-other); }
+
+.equipment-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.equipment-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Variant badge and equipment dots under the name of an exercise */
+.row-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.row-tags .variant-badge {
+  margin-top: 0;
+}
+
+.equipment-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.equipment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.equipment-select {
+  position: relative;
+}
+
+.equipment-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.equipment-button-text {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.equipment-picked {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.equipment-caret {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.equipment-caret-open {
+  transform: rotate(180deg);
+}
+
+.equipment-panel {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  animation: fade-in 0.15s ease-out;
+}
+
+.equipment-group {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.equipment-group legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.equipment-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.equipment-option input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.equipment-own {
+  margin: 6px 0 8px;
+}
+
+.equipment-own input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Crop a picture / cut a video before upload ---------- */
+
+.crop-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px auto 12px;
+  touch-action: none; /* dragging the frame must not scroll the page */
+  user-select: none;
+}
+
+.crop-stage img,
+.crop-stage video {
+  display: block;
+  max-width: 100%;
+  max-height: 52dvh;
+  border-radius: 12px;
+}
+
+.crop-frame {
+  position: absolute;
+  border: 2px solid #fff;
+  /* darkens everything outside the frame */
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+  cursor: move;
+}
+
+.crop-stage:has(.crop-frame) {
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+/* corners and sides of the frame – a large invisible touch area with a small white mark */
+.crop-handle {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  z-index: 1;
+}
+
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.crop-handle-nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.crop-handle-ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.crop-handle-sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.crop-handle-se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.crop-handle-n { left: calc(50% - 18px); top: -6px; cursor: ns-resize; }
+.crop-handle-s { left: calc(50% - 18px); bottom: -6px; cursor: ns-resize; }
+.crop-handle-w { top: calc(50% - 18px); left: -6px; cursor: ew-resize; }
+.crop-handle-e { top: calc(50% - 18px); right: -6px; cursor: ew-resize; }
+
+.crop-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.crop-tools .crop-label {
+  flex: 1;
+  margin: 4px 0;
+}
+
+.crop-label {
+  margin: 12px 0 6px;
+}
+
+.range-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.range-field .field-label {
+  min-width: 28px;
+}
+
+.range-field input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--accent);
+}
+
+.trim {
+  margin-top: 4px;
+}
+
+.media-editor-actions {
+  margin-top: 20px;
+}
+
+.media-editor-actions .button {
+  flex: 1;
+}
+
+/* the hidden video used while recording the cut part */
+.media-recorder-video {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
+/* ---------- Filters of exercises ---------- */
+
+.filter-chips {
+  margin-top: 8px;
+}
+
+/* a select that looks like a chip (16 px – iPhone does not zoom) */
+.chip-select {
+  min-height: 36px;
+  padding: 0 28px 0 12px;
+  font-size: 16px;
+  color: var(--text);
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.chip-select.chip-on {
+  background-color: var(--accent);
+}
+
+.chip-select option {
+  background: var(--card);
+  color: var(--text);
+}
+
+.select-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+/* ---------- Marking several exercises (long press) ---------- */
+
+.selectable-row {
+  -webkit-touch-callout: none; /* no iPhone link preview on a long press */
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.row-selected {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.select-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.select-mark-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.select-bar {
+  position: fixed;
+  left: max(8px, calc(50% - 312px));
+  right: max(8px, calc(50% - 312px));
+  bottom: calc(env(safe-area-inset-bottom) + 74px);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  animation: rise-in 0.2s ease-out;
+}
+
+.select-count {
+  flex: 1;
+  font-weight: 700;
+}
+
+.select-bar .button {
+  min-height: 44px;
+  margin-top: 0;
+  width: auto;
+  padding: 0 12px;
+}
+
+.detail-upload {
+  margin-top: 8px;
+}
+
+.upload-busy {
+  flex-direction: column;
+  text-align: center;
+  cursor: default;
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Training form: date and time side by side on a phone ---------- */
+
+.date-time .field input {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: center;
+}
+
+/* iPhone puts the value of a date/time input in an inner box – centre it too */
+.date-time .field input::-webkit-date-and-time-value {
+  text-align: center;
+}
+
+.field-missing .field-label {
+  color: #ff8fa3;
+}
+
+.field-missing select,
+.field-missing .segmented {
+  box-shadow: 0 0 0 2px #ff8fa3;
+}
+
+/* main part written by hand */
+.main-text {
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.part .segmented {
+  margin-bottom: 12px;
+}
+
+/* ---------- Smooth transitions ---------- */
+
+/* only opacity: a transform would move the fixed bars (tab bar, Uložiť) while it runs */
+.route-in {
+  /* no fill mode: after the fade nothing stays on the element, so sheets and panels inside the
+     screen are above the tab bar again */
+  animation: route-in 0.22s ease-out;
+}
+
+@keyframes route-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.sheet {
+  animation: sheet-in 0.24s ease-out both;
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+.dialog-backdrop {
+  animation: route-in 0.18s ease-out both;
+}
+
+.segment,
+.chip,
+.button,
+.tab,
+.row {
+  transition: background-color 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s, opacity 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-in,
+  .sheet,
+  .dialog-backdrop,
+  .select-bar,
+  .equipment-panel {
+    animation: none;
+  }
+}
+
+/* new equipment: pick its colour */
+.equipment-own-label {
+  margin: 8px 0 4px;
+}
+
+.equipment-own-hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.color-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.color-dot {
+  position: relative;
+  width: 36px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.color-dot::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--dot);
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+.color-dot-on::after {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #fff;
+  transform: scale(1.05);
+}
+
+/* ---------- Filter panel (slides down from the top) ---------- */
+
+.filter-button {
+  position: relative;
+}
+
+.filter-button-on {
+  color: var(--accent-text);
+}
+
+.filter-badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.filter-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.filter-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  animation: route-in 0.2s ease-out both;
+}
+
+.filter-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  max-width: 640px;
+  max-height: 88dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 0 20px 20px;
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  animation: slide-down 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes slide-down {
+  from { transform: translateY(-100%); }
+  to { transform: none; }
+}
+
+.filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 8px) 12px 4px;
+}
+
+.filter-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.filter-clear {
+  min-height: 44px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.filter-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 16px 8px;
+}
+
+.filter-section {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--selected);
+}
+
+.filter-section:last-child {
+  border-bottom: 0;
+}
+
+.filter-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.filter-option-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.filter-foot {
+  padding: 10px 16px 16px;
+}
+
+/* the logged-in coach in the list of authors */
+.me-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot-plyo);
+}
+
+.tag-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.active-filters {
+  margin-top: 8px;
+}
+
+.active-filter {
+  gap: 6px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-sheet,
+  .filter-backdrop {
+    animation: none;
+  }
+
+  .tab-indicator {
+    transition: none;
+  }
+}
+
+/* the filter panel slides back up when it closes */
+.filter-closing .filter-sheet {
+  animation: slide-up 0.26s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.filter-closing .filter-backdrop {
+  animation: fade-out 0.26s ease-in both;
+}
+
+@keyframes slide-up {
+  from { transform: none; }
+  to { transform: translateY(-100%); }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-closing .filter-sheet,
+  .filter-closing .filter-backdrop {
+    animation: none;
+  }
 }

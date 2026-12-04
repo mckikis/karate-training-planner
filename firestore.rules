@@ -120,6 +120,18 @@ service cloud.firestore {
       allow delete: if isMember() && (isAuthor() || isAdmin());
     }
 
+    // Equipment added by coaches (name + colour group) – everybody sees and ticks it.
+    match /equipment/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && createsAsMe()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.group in ['karate', 'strength', 'plyo', 'other'];
+      allow update: if isMember() && ((isAuthor() && keepsAuthor()) || adminKeepsIdentity());
+      allow delete: if isMember() && (isAuthor() || isAdmin());
+    }
+
     match /exercises/{id} {
       allow get: if canGet();
       allow list: if canList();

@@ -11,6 +11,7 @@
  *   categories, exercises, trainings            shared by all coaches, with createdBy / createdByName;
  *                                               private = true → only the author sees it
  *   trainingTypes                               training types added by coaches
+ *   equipment                                   equipment added by coaches, with its colour group
  *   appSettings/global                          club settings of the admin (deleted starter items)
  *
  * The admin (key in adminKeys) changes and deletes everything for everybody: exercises, categories,
@@ -56,6 +57,7 @@ import {
   type Query,
 } from 'firebase/firestore'
 import { firebaseConfig } from './firebaseConfig'
+import { registerEquipment, type EquipmentGroup } from './equipment'
 import { db as localDb, OLD_TAGS } from './db'
 import { STARTER, STARTER_AUTHOR } from './starterData'
 import {
@@ -107,6 +109,14 @@ export interface Data {
   exercises: Exercise[]
   trainings: Training[]
   trainingTypes: TrainingType[]
+  equipment: CustomEquipment[]
+}
+
+/** Equipment a coach added (with the colour group they picked) – everybody can tick it. */
+export interface CustomEquipment extends Author {
+  id: string
+  name: string
+  group: EquipmentGroup
 }
 
 const EMPTY_PREFS: Prefs = { favorites: {}, hidden: {}, order: {}, timeOnly: {}, timing: {} }
@@ -137,6 +147,7 @@ const raw = {
   exercises: [] as Exercise[],
   trainings: [] as Training[],
   trainingTypes: [] as TrainingType[],
+  equipment: [] as CustomEquipment[],
   prefs: EMPTY_PREFS,
   removedStarter: new Set<string>(), // starter items the admin deleted – not added again
   starterSeeded: false, // starterData.ts was already written to Firebase once – Firebase is the truth now
@@ -156,7 +167,7 @@ function isFromServer(name: Shared) {
 }
 
 let session: Session = { status: 'loading' }
-let data: Data = { ready: false, categories: [], exercises: [], trainings: [], trainingTypes: [] }
+let data: Data = { ready: false, categories: [], exercises: [], trainings: [], trainingTypes: [], equipment: [] }
 let errorMessage = ''
 const listeners = new Set<() => void>()
 
@@ -172,6 +183,7 @@ function subscribe(listener: () => void) {
 /** Shared data with the favourites, hidden items and order of the logged-in coach. */
 function computeData() {
   const p = raw.prefs
+  registerEquipment(raw.equipment)
   const categories = raw.categories.map((c) => ({
     ...c,
     order: p.order[c.id] ?? c.order,
@@ -181,6 +193,7 @@ function computeData() {
   data = {
     ready: SHARED.every(isLoaded),
     trainingTypes: raw.trainingTypes,
+    equipment: raw.equipment,
     categories,
     exercises: withParents(raw.exercises).map((e) => {
       const own = p.timing[e.id]
@@ -416,6 +429,7 @@ export async function rename(name: string) {
     ...raw.exercises.filter((x) => isMine(x) && !x.isDefault).map((x) => doc(fs, 'exercises', x.id)),
     ...raw.trainings.filter(isMine).map((x) => doc(fs, 'trainings', x.id)),
     ...raw.trainingTypes.filter(isMine).map((x) => doc(fs, 'trainingTypes', x.id)),
+    ...raw.equipment.filter(isMine).map((x) => doc(fs, 'equipment', x.id)),
   ]
   for (let i = 0; i < own.length; i += 400) {
     const batch = writeBatch(fs)
@@ -444,6 +458,7 @@ function stopListening() {
   raw.exercises = []
   raw.trainings = []
   raw.trainingTypes = []
+  raw.equipment = []
   raw.prefs = EMPTY_PREFS
   raw.removedStarter = new Set()
   raw.starterSeeded = false
@@ -528,6 +543,16 @@ function startListening(member: Member) {
         computeData()
       },
       onListenError('typy tréningov'),
+    ),
+  )
+  unsubscribes.push(
+    onSnapshot(
+      collection(fs, 'equipment'),
+      (snap) => {
+        raw.equipment = snap.docs.map((d) => ({ ...d.data(), id: d.id }) as CustomEquipment)
+        computeData()
+      },
+      onListenError('vybavenie'),
     ),
   )
   unsubscribes.push(
@@ -776,6 +801,16 @@ export function setFavorite(id: string, on: boolean) {
   background(setDoc(prefsRef(), { favorites: { [id]: on ? true : deleteField() } }, { merge: true }))
 }
 
+/** Hides (or shows again) several exercises at once – one write. */
+export function setHiddenMany(ids: string[], on: boolean) {
+  if (ids.length === 0) return
+  const change: Record<string, unknown> = {
+    hidden: Object.fromEntries(ids.map((id) => [id, on ? true : deleteField()])),
+  }
+  if (on) change.favorites = Object.fromEntries(ids.map((id) => [id, deleteField()]))
+  background(setDoc(prefsRef(), change, { merge: true }))
+}
+
 export function setHidden(id: string, on: boolean) {
   const change: Record<string, unknown> = { hidden: { [id]: on ? true : deleteField() } }
   // A hidden exercise is not a favourite any more.
@@ -876,6 +911,24 @@ export function setCategoryPrivate(category: Category, isPrivate: boolean) {
 // ---------- Training types ----------
 
 /** A new training type, everybody can use it. Returns its name. */
+/** New equipment with its colour – saved for everybody at once. Returns its name. */
+export function addEquipment(name: string, group: EquipmentGroup): string {
+  const member = me()
+  name = name.trim()
+  const existing = raw.equipment.find((e) => e.name.toLowerCase() === name.toLowerCase())
+  if (existing) return existing.name
+  background(
+    setDoc(doc(collection(fs, 'equipment')), {
+      name,
+      group,
+      createdBy: member.uid,
+      createdByName: member.name,
+      createdAt: Date.now(),
+    }),
+  )
+  return name
+}
+
 export function addTrainingType(name: string): string {
   const member = me()
   name = name.trim()
@@ -915,6 +968,7 @@ export interface ExerciseInput {
   timing: Timing
   media: MediaChange
   private: boolean
+  equipment: string[]
   /** New variant of this exercise (set only when creating). */
   parentId?: string
 }
@@ -936,6 +990,7 @@ export async function saveExercise(
     description: input.description,
     ...input.timing,
     private: input.private,
+    equipment: input.equipment,
     updatedAt: Date.now(),
   }
   if (input.media.kind === 'new') {
@@ -966,6 +1021,21 @@ export async function saveExercise(
     }),
   )
   return ref.id
+}
+
+/**
+ * Uploads a picture or video for an exercise straight from its detail (without the whole form).
+ * onProgress gets 0…1.
+ */
+export async function setExerciseMedia(
+  exercise: Exercise,
+  file: Blob,
+  type: 'image' | 'video',
+  onProgress?: (done: number) => void,
+) {
+  const mediaId = await uploadMedia(file, type, onProgress)
+  background(updateDoc(doc(fs, 'exercises', exercise.id), { mediaId, mediaType: type, updatedAt: Date.now() }))
+  if (exercise.mediaId) deleteMedia(exercise.mediaId).catch(() => {})
 }
 
 /** Deletes the exercise from Firestore (with its picture). Saved trainings keep their copy. */
@@ -1003,7 +1073,10 @@ export type TrainingInput = Omit<Training, keyof Author | 'id' | 'order' | 'hidd
 export function saveTraining(id: string | undefined, input: TrainingInput): string {
   const member = me()
   if (id) {
-    background(updateDoc(doc(fs, 'trainings', id), { ...input }))
+    const fields: Record<string, unknown> = { ...input }
+    // e.g. the main part written by hand changed back to exercises: mainText must go away
+    for (const key of Object.keys(fields)) if (fields[key] === undefined) fields[key] = deleteField()
+    background(updateDoc(doc(fs, 'trainings', id), fields))
     return id
   }
   const ref = doc(collection(fs, 'trainings'))

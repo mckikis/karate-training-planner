@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useRef, useState } from 'react'
 import { TopBar } from '../components'
 import { logout, rename, useSession } from '../cloud'
 import { updateSettings, useSettings } from '../settings'
 import { confirmDialog } from '../confirm'
+import { volumeTestBeep } from '../beep'
 
 export default function SettingsPage() {
   const settings = useSettings()
@@ -76,11 +76,53 @@ export default function SettingsPage() {
       </section>
 
       <section className="card">
-        <h2 className="card-title">Kategórie</h2>
-        <Link to="/categories" className="button button-ghost button-wide">
-          Poradie kategórií
-        </Link>
+        <h2 className="card-title">Časomiera</h2>
+        <VolumeSlider />
+        <p className="hint">Hlasitosť platí len v tomto telefóne. Pri iPhone vypni tichý režim, inak časomiera nepípa.</p>
       </section>
+    </div>
+  )
+}
+
+/** Volume of the timer like on iPhone: a thick line, filled up to the volume, and the % next to it. */
+function VolumeSlider() {
+  const { timerVolume } = useSettings()
+  const lastBeep = useRef(0)
+
+  function change(volume: number) {
+    updateSettings({ timerVolume: volume })
+    // Beep while dragging, but not more than about three times a second.
+    const now = Date.now()
+    if (now - lastBeep.current > 300) {
+      lastBeep.current = now
+      volumeTestBeep()
+    }
+  }
+
+  return (
+    <div className="volume">
+      <span className="volume-title">Hlasitosť časomiery</span>
+      <div className="volume-row">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4z" />
+        </svg>
+        <input
+          type="range"
+          className="volume-slider"
+          min={0}
+          max={100}
+          step={5}
+          value={timerVolume}
+          aria-label="Hlasitosť časomiery"
+          style={{ ['--fill' as string]: `${timerVolume}%` }}
+          onChange={(e) => change(Number(e.target.value))}
+          onPointerUp={() => volumeTestBeep()}
+        />
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+        </svg>
+        <span className="volume-value">{timerVolume} %</span>
+      </div>
     </div>
   )
 }

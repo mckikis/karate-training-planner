@@ -6,13 +6,16 @@ import {
   canEditExercise,
   deleteExercise,
   isAdmin,
-  isMine,
   setFavorite,
   setHidden,
+  setExerciseMedia,
   setOwnTiming,
+  describeError,
   useData,
 } from '../cloud'
 import { TimingFields } from './TimingFields'
+import { EquipmentChips, EquipmentDots } from '../equipment'
+import { MediaEditor } from '../mediaEditor'
 import { formatDuration, timingSummary, variantCount, workPerSet } from '../time'
 import { AuthorNote, DetailActions, Media, StarButton, Thumb, TopBar } from '../components'
 import { useSettings } from '../settings'
@@ -23,7 +26,7 @@ export default function ExerciseDetailPage() {
   const navigate = useNavigate()
   const data = useData()
   const exercise = data.exercises.find((e) => e.id === id)
-  const { autoplayVideos, othersExercises } = useSettings()
+  const { autoplayVideos } = useSettings()
   // A variant belongs to another exercise and has no times of its own.
   const parent = exercise?.parentId ? data.exercises.find((e) => e.id === exercise.parentId) : undefined
   const category = data.categories.find((c) => c.id === (parent ?? exercise)?.categoryId)
@@ -55,11 +58,11 @@ export default function ExerciseDetailPage() {
     navigate(parent ? `/exercises/${parent.id}` : '/exercises', { replace: true })
   }
 
-  // Variants shown like in the list: starter, admin's and own ones (others' with the switch on).
+  // Variants of everybody (private ones of other coaches do not reach the phone at all).
   const variants = parent
     ? []
     : data.exercises
-        .filter((v) => v.parentId === exercise.id && !v.hidden && (othersExercises || v.isDefault || v.byAdmin || isMine(v)))
+        .filter((v) => v.parentId === exercise.id && !v.hidden)
         .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || a.order - b.order)
 
   const setSeconds = workPerSet(exercise)
@@ -81,7 +84,9 @@ export default function ExerciseDetailPage() {
         }
       />
 
-      <Media {...exerciseMedia(exercise)} className="hero-media" />
+      {(exerciseMedia(exercise).mediaId || exerciseMedia(exercise).url) && (
+        <Media {...exerciseMedia(exercise)} className="hero-media" />
+      )}
 
       <p className="eyebrow">
         {category?.name}
@@ -96,6 +101,9 @@ export default function ExerciseDetailPage() {
       <h1 className="page-title">{exercise.name}</h1>
       <AuthorNote name={exercise.createdByName} />
       {exercise.description && <p className="body-text">{exercise.description}</p>}
+      <EquipmentChips equipment={exercise.equipment} />
+      {/* without a picture: upload it right here, between the description and the variants */}
+      {!exerciseMedia(exercise).mediaId && !exerciseMedia(exercise).url && canEdit && <DetailUpload exercise={exercise} />}
 
       {!parent && (
         <section className="card">
@@ -195,10 +203,62 @@ function VariantRow({ variant, play }: { variant: Exercise; play: boolean }) {
             {variant.private && <span aria-label="Súkromný">🔒 </span>}
             {variant.name}
           </span>
+          <EquipmentDots equipment={variant.equipment} />
           {variant.description && <span className="row-sub row-desc">{variant.description}</span>}
         </span>
       </Link>
       <StarButton on={!!variant.favorite} label={variant.name} onToggle={() => setFavorite(variant.id, !variant.favorite)} />
     </li>
+  )
+}
+
+/**
+ * An exercise without a picture: its author (or the admin) uploads one right here – the file
+ * is cropped first in the editor.
+ */
+function DetailUpload({ exercise }: { exercise: Exercise }) {
+  const [picked, setPicked] = useState<File>()
+  const [progress, setProgress] = useState<number>()
+  const [error, setError] = useState('')
+
+  async function upload(file: Blob, type: 'image' | 'video') {
+    setPicked(undefined)
+    setError('')
+    setProgress(0)
+    try {
+      await setExerciseMedia(exercise, file, type, setProgress)
+    } catch (e) {
+      setError(`Obrázok alebo video sa nepodarilo nahrať. ${describeError(e)}`)
+    }
+    setProgress(undefined)
+  }
+
+  if (picked) return <MediaEditor file={picked} onCancel={() => setPicked(undefined)} onDone={upload} />
+
+  return (
+    <div className="detail-upload">
+      {progress !== undefined ? (
+        <p className="upload upload-busy">
+          Nahrávam… {Math.round(progress * 100)} %<br />
+          <span className="hint">Nezatváraj appku, kým sa neuloží.</span>
+        </p>
+      ) : (
+        <label className="upload">
+          <input
+            type="file"
+            accept="image/*,video/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              if (file.size === 0) setError('Súbor je prázdny. Vyber ho znova.')
+              else setPicked(file)
+            }}
+          />
+          <span>+ Nahrať obrázok alebo video</span>
+        </label>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   )
 }

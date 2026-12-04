@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { byOrder, exerciseMedia, timingOf, toTimeMode, type Timing } from '../model'
-import { canEditExercise, describeError, isMine, saveExercise, useData, type MediaChange } from '../cloud'
+import { addEquipment, canEditExercise, describeError, isMine, saveExercise, useData, type MediaChange } from '../cloud'
 import { Media, TopBar } from '../components'
 import { TimingFields } from './TimingFields'
-
-const MAX_MEDIA_MB = 40
-const MAX_PHOTO_SIDE = 1600 // big phone photos are made smaller before upload
+import { EquipmentSelect } from '../equipment'
+import { MediaEditor } from '../mediaEditor'
 
 const DEFAULT_TIMING: Timing = {
   mode: 'reps',
@@ -15,56 +14,6 @@ const DEFAULT_TIMING: Timing = {
   secondsPerRep: 2,
   workSeconds: 30,
   restBetweenSets: 30,
-}
-
-const VIDEO_EXTENSIONS = /\.(mp4|mov|m4v|webm|3gp)$/i
-
-/** Picture or video – also for files without a type (some Android pickers send none). */
-function mediaKind(file: File): 'image' | 'video' {
-  if (file.type.startsWith('video')) return 'video'
-  if (!file.type && VIDEO_EXTENSIONS.test(file.name)) return 'video'
-  return 'image'
-}
-
-/** Decodes a photo – createImageBitmap, or an <img> where it cannot read the format (e.g. HEIC). */
-async function decodePhoto(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number }> {
-  try {
-    const bitmap = await createImageBitmap(file)
-    return { source: bitmap, width: bitmap.width, height: bitmap.height }
-  } catch {
-    const url = URL.createObjectURL(file)
-    try {
-      const img = new Image()
-      img.src = url
-      await img.decode()
-      return { source: img, width: img.naturalWidth, height: img.naturalHeight }
-    } finally {
-      // the canvas has the picture after drawImage; the URL can go a moment later
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    }
-  }
-}
-
-/**
- * Makes a large photo smaller (JPEG) – less to upload on mobile data. A HEIC photo of an iPhone is
- * always turned into JPEG, so Android phones can show it too. GIFs and videos stay as they are.
- */
-async function shrinkPhoto(file: File): Promise<Blob> {
-  const heic = /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name)
-  if (!heic && !/^image\/(jpeg|png|webp)$/.test(file.type)) return file
-  try {
-    const { source, width, height } = await decodePhoto(file)
-    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(width, height))
-    if (!heic && scale === 1 && file.size < 1024 * 1024) return file
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(width * scale)
-    canvas.height = Math.round(height * scale)
-    canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-    return blob && (heic || blob.size < file.size) ? blob : file
-  } catch {
-    return file
-  }
 }
 
 export default function ExerciseFormPage() {
@@ -85,10 +34,13 @@ export default function ExerciseFormPage() {
   const [timing, setTiming] = useState<Timing>(DEFAULT_TIMING)
   const [media, setMedia] = useState<MediaChange>({ kind: 'keep' })
   const [isPrivate, setIsPrivate] = useState(false)
+  const [equipment, setEquipment] = useState<string[]>([])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   // Upload progress 0…1 (undefined = nothing is uploading).
   const [progress, setProgress] = useState<number>()
+  // A picked file waiting in the editor (crop, length) before it is used.
+  const [picked, setPicked] = useState<File>()
 
   // When editing, fill the form once the exercise has arrived.
   useEffect(() => {
@@ -98,6 +50,7 @@ export default function ExerciseFormPage() {
     setDescription(editing.description)
     setTiming(timingOf(editing))
     setIsPrivate(!!editing.private)
+    setEquipment(editing.equipment ?? [])
     setLoaded(true)
   }, [editing, loaded])
 
@@ -120,19 +73,14 @@ export default function ExerciseFormPage() {
   // Only the author decides whether an own exercise is private; starter and other admins' exercises stay as they are.
   const ownsPrivacy = !editing || (isMine(editing) && !editing.isDefault)
 
-  async function pickFile(file?: File) {
+  function pickFile(file?: File) {
     if (!file) return
-    if (file.size > MAX_MEDIA_MB * 1024 * 1024) {
-      setError(`Súbor je príliš veľký. Použi obrázok alebo krátke video pod ${MAX_MEDIA_MB} MB.`)
-      return
-    }
     if (file.size === 0) {
       setError('Súbor je prázdny. Vyber ho znova.')
       return
     }
     setError('')
-    const type = mediaKind(file)
-    setMedia({ kind: 'new', file: type === 'image' ? await shrinkPhoto(file) : file, type })
+    setPicked(file)
   }
 
   async function save() {
@@ -155,6 +103,7 @@ export default function ExerciseFormPage() {
         timing: timeOnly ? toTimeMode(timing) : timing,
         media,
         private: ownsPrivacy ? isPrivate || forcedPrivate : !!editing?.private,
+        equipment,
         parentId: editing ? undefined : parent?.id,
       }, setProgress)
       if (editingId) navigate(-1)
@@ -176,6 +125,19 @@ export default function ExerciseFormPage() {
   const saved = media.kind === 'keep' ? exerciseMedia(editing) : {}
   const preview = media.kind === 'new' ? { blob: media.file, type: media.type } : saved
   const hasMedia = media.kind === 'new' || !!saved.mediaId || !!saved.url
+
+  if (picked) {
+    return (
+      <MediaEditor
+        file={picked}
+        onCancel={() => setPicked(undefined)}
+        onDone={(file, type) => {
+          setMedia({ kind: 'new', file, type })
+          setPicked(undefined)
+        }}
+      />
+    )
+  }
 
   return (
     <div className="page page-form">
@@ -224,13 +186,21 @@ export default function ExerciseFormPage() {
         </label>
 
         <div className="field">
+          <span className="field-label">Potrebné vybavenie</span>
+          <EquipmentSelect value={equipment} onChange={setEquipment} exercises={data.exercises} onAdd={addEquipment} />
+        </div>
+
+        <div className="field">
           <span className="field-label">Obrázok, GIF alebo krátke video</span>
           {hasMedia ? (
             <div className="media-preview">
               <Media {...preview} className="hero-media" />
               <div className="button-row">
                 <label className="button button-small upload-inline">
-                  <input type="file" accept="image/*,video/*" onChange={(e) => pickFile(e.target.files?.[0])} />
+                  <input type="file" accept="image/*,video/*" onChange={(e) => {
+                    pickFile(e.target.files?.[0])
+                    e.target.value = ''
+                  }} />
                   Zmeniť
                 </label>
                 <button type="button" className="button button-small button-ghost" onClick={() => setMedia({ kind: 'remove' })}>
@@ -240,7 +210,10 @@ export default function ExerciseFormPage() {
             </div>
           ) : (
             <label className="upload">
-              <input type="file" accept="image/*,video/*" onChange={(e) => pickFile(e.target.files?.[0])} />
+              <input type="file" accept="image/*,video/*" onChange={(e) => {
+                    pickFile(e.target.files?.[0])
+                    e.target.value = ''
+                  }} />
               <span>+ Nahrať obrázok alebo video</span>
             </label>
           )}

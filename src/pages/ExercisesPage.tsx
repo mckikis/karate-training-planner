@@ -1,11 +1,31 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { byFavoriteThenOrder, byOrder, exerciseMedia, type Exercise } from '../model'
-import { addCategory as addCloudCategory, isMine, saveOrder, setFavorite, useData } from '../cloud'
+import {
+  canDeleteExercise,
+  deleteExercise,
+  me,
+  saveOrder,
+  setFavorite,
+  setHiddenMany,
+  useData,
+} from '../cloud'
 import { timingSummary, variantCount } from '../time'
-import { EmptyState, Footer, PageHeader, SettingsLink, StarButton, Thumb } from '../components'
-import { updateSettings, useSettings } from '../settings'
+import { ActionIcon, EmptyState, Footer, PageHeader, SettingsLink, StarButton, Thumb } from '../components'
+import { confirmDialog } from '../confirm'
+import {
+  activeFilters,
+  ExerciseActiveFilters,
+  defaultAuthors,
+  ExerciseFilterSheet,
+  NO_FILTER,
+  passesFilter,
+  type ExerciseFilter,
+} from '../exerciseFilters'
+import { FilterButton } from '../filterSheet'
+import { useSettings } from '../settings'
 import { SortableList } from '../sortable'
+import { EquipmentDots } from '../equipment'
 
 /** How many exercises of each category are shown before "Zobraziť viac". */
 const SHOW_FIRST = 7
@@ -13,19 +33,18 @@ const SHOW_FIRST = 7
 export default function ExercisesPage() {
   const data = useData()
   const categories = [...data.categories].sort(byOrder)
-  const { autoplayVideos, othersExercises } = useSettings()
-  // By default a coach sees the starter exercises, the admin's exercises and their own ones.
-  const exercises = data.exercises.filter((e) => othersExercises || e.isDefault || e.byAdmin || isMine(e))
+  const { autoplayVideos } = useSettings()
+  // All exercises the coach may see; the author filter shows by default their own and the club ones.
+  const exercises = data.exercises
 
-  const [filter, setFilter] = useState<string | 'all'>('all')
   const [search, setSearch] = useState('')
-  const [addingCategory, setAddingCategory] = useState(false)
-  const [newCategory, setNewCategory] = useState('')
-  const [newCategoryPrivate, setNewCategoryPrivate] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
   // Category whose exercises are being reordered (the ⇅ icon above its first exercise).
   const [sortingId, setSortingId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string[]>([])
-  const [showHidden, setShowHidden] = useState(false)
+  const [filters, setFilters] = useState<ExerciseFilter>(NO_FILTER)
+  // Exercises marked by a long press – they can be hidden or deleted together.
+  const [selected, setSelected] = useState<string[]>([])
 
   if (!data.ready) return null
   const sorting = sortingId !== null
@@ -37,23 +56,41 @@ export default function ExercisesPage() {
     if (v.parentId && !v.hidden) variantsOf.set(v.parentId, [...(variantsOf.get(v.parentId) ?? []), v])
   }
   const nameOf = new Map(data.exercises.map((e) => [e.id, e.name]))
-  const active = exercises.filter((e) => !e.hidden && !e.parentId)
-  const hidden = exercises.filter((e) => e.hidden)
+  const authorsByDefault = defaultAuthors(exercises, me().name)
+  // Hidden exercises (also hidden variants) are shown only with the "Skryté" filter.
+  const active = filters.hidden ? exercises.filter((e) => e.hidden) : exercises.filter((e) => !e.hidden && !e.parentId)
   // Searching also finds an exercise by the name of its variant.
   const matches = (e: Exercise) =>
     e.name.toLowerCase().includes(query) || (variantsOf.get(e.id) ?? []).some((v) => v.name.toLowerCase().includes(query))
-  const visible = active.filter((e) => (filter === 'all' || e.categoryId === filter) && (!query || matches(e)))
-  const shownCategories = categories.filter((c) => visible.some((e) => e.categoryId === c.id))
+  const visible = active.filter(
+    (e) =>
+      (!query || matches(e)) &&
+      passesFilter(e, { ...filters, hidden: false }, variantsOf.get(e.id), authorsByDefault),
+  )
+  const filtering = !!query || activeFilters(filters) > 0
+  const selecting = selected.length > 0
+  const selectedExercises = data.exercises.filter((e) => selected.includes(e.id))
 
-  function addCategory() {
-    const name = newCategory.trim()
-    if (!name) return
-    const id = addCloudCategory(name, newCategoryPrivate)
-    setNewCategory('')
-    setNewCategoryPrivate(false)
-    setAddingCategory(false)
-    setFilter(id)
+  function toggleSelected(id: string) {
+    setSelected((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))
   }
+
+  function hideSelected() {
+    // In "Skryté" the marked exercises are shown again, otherwise hidden.
+    setHiddenMany(selected, !filters.hidden)
+    setSelected([])
+  }
+
+  async function deleteSelected() {
+    const ok = await confirmDialog(
+      `Natrvalo vymazať označené cviky (${selected.length})? Zmiznú aj ostatným trénerom aj s ich variantmi. Tréningy, ktoré ich obsahujú, ich ponechajú.`,
+      { confirmLabel: 'Vymazať', danger: true },
+    )
+    if (!ok) return
+    selectedExercises.forEach((e) => deleteExercise(e))
+    setSelected([])
+  }
+  const shownCategories = categories.filter((c) => visible.some((e) => e.categoryId === c.id))
 
   function toggleExpanded(id: string) {
     setExpanded((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))
@@ -65,11 +102,12 @@ export default function ExercisesPage() {
         title="Cviky"
         right={
           <>
-            <Link to="/categories" className="icon-button" aria-label="Poradie kategórií" title="Poradie kategórií">
+            <Link to="/categories" className="icon-button" aria-label="Kategórie – poradie a nová kategória" title="Kategórie">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 6h10M4 12h10M4 18h10M18 4v16M15.5 6.5 18 4l2.5 2.5M15.5 17.5 18 20l2.5-2.5" />
               </svg>
             </Link>
+            {!sorting && <FilterButton count={activeFilters(filters)} onClick={() => setShowFilters(true)} />}
             <SettingsLink />
           </>
         }
@@ -88,66 +126,31 @@ export default function ExercisesPage() {
         />
       )}
 
-      <label className="others-toggle">
-        <input
-          type="checkbox"
-          className="toggle"
-          checked={othersExercises}
-          onChange={(e) => updateSettings({ othersExercises: e.target.checked })}
+
+      {!sorting && (
+        <ExerciseActiveFilters value={filters} onChange={setFilters} categories={categories} exercises={exercises} />
+      )}
+
+      {showFilters && (
+        <ExerciseFilterSheet
+          value={filters}
+          onApply={setFilters}
+          onClose={() => setShowFilters(false)}
+          exercises={exercises}
+          categories={categories}
+          myName={me().name}
         />
-        Zobraziť aj cviky iných trénerov
-      </label>
-
-      <div className="chips" role="group" aria-label="Kategórie">
-        <button type="button" className={`chip ${filter === 'all' ? 'chip-on' : ''}`} onClick={() => setFilter('all')}>
-          Všetky
-        </button>
-        {categories.map((c) => (
-          <button
-            type="button"
-            key={c.id}
-            className={`chip ${filter === c.id ? 'chip-on' : ''}`}
-            onClick={() => setFilter(c.id)}
-          >
-            {c.private && '🔒 '}
-            {c.name}
-          </button>
-        ))}
-        <button type="button" className="chip chip-dashed" onClick={() => setAddingCategory(true)}>
-          + Kategória
-        </button>
-      </div>
-
-      {addingCategory && (
-        <form
-          className="inline-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            addCategory()
-          }}
-        >
-          <input
-            autoFocus
-            placeholder="Názov novej kategórie"
-            aria-label="Názov novej kategórie"
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
-          />
-          <button type="submit" className="button button-small">Pridať</button>
-          <button type="button" className="button button-small button-ghost" onClick={() => setAddingCategory(false)}>
-            Zrušiť
-          </button>
-        </form>
       )}
-      {addingCategory && (
-        <label className="check-line">
-          <input type="checkbox" checked={newCategoryPrivate} onChange={(e) => setNewCategoryPrivate(e.target.checked)} />
-          Súkromná – uvidíš ju len ty (inak ju uvidia všetci tréneri)
-        </label>
-      )}
+
 
       {visible.length === 0 ? (
-        <EmptyState title="Zatiaľ žiadne cviky" text="Pridaj prvý cvik do tejto kategórie." />
+        filters.hidden ? (
+          <EmptyState title="Žiadne skryté cviky" text="Skrytý cvik sa objaví tu. Odkryješ ho v jeho detaile tlačidlom Zobraziť." />
+        ) : filtering ? (
+          <EmptyState title="Nič sa nenašlo" text="Skús iný názov alebo zruš niektorý filter." />
+        ) : (
+          <EmptyState title="Zatiaľ žiadne cviky" text="Pridaj prvý cvik do tejto kategórie." />
+        )
       ) : (
         shownCategories.map((c) => {
           const inCategory = visible.filter((e) => e.categoryId === c.id)
@@ -196,7 +199,7 @@ export default function ExercisesPage() {
 
           const sorted = [...inCategory].sort(byFavoriteThenOrder)
           // In "Všetky" show only the first 7 of each category (unless searching or opened).
-          const limit = filter === 'all' && !query && !expanded.includes(c.id)
+          const limit = filters.categories.length !== 1 && !filtering && !expanded.includes(c.id)
           const shown = limit ? sorted.slice(0, SHOW_FIRST) : sorted
           return (
             <section key={c.id} className="group">
@@ -204,11 +207,19 @@ export default function ExercisesPage() {
               <ul className="list">
                 {shown.map((e) => (
                   <li key={e.id}>
-                    <ExerciseRow exercise={e} play={autoplayVideos} variants={variantsOf.get(e.id)?.length} />
+                    <ExerciseRow
+                      exercise={e}
+                      play={autoplayVideos}
+                      variants={variantsOf.get(e.id)?.length}
+                      parentName={e.parentId ? nameOf.get(e.parentId) : undefined}
+                      selecting={selecting}
+                      selected={selected.includes(e.id)}
+                      onSelect={() => toggleSelected(e.id)}
+                    />
                   </li>
                 ))}
               </ul>
-              {filter === 'all' && !query && sorted.length > SHOW_FIRST && (
+              {filters.categories.length !== 1 && !filtering && sorted.length > SHOW_FIRST && (
                 <button type="button" className="more-button" onClick={() => toggleExpanded(c.id)}>
                   {expanded.includes(c.id) ? 'Zobraziť menej' : `Zobraziť viac (${sorted.length - SHOW_FIRST})`}
                 </button>
@@ -218,48 +229,101 @@ export default function ExercisesPage() {
         })
       )}
 
-      {hidden.length > 0 && !sorting && (
-        <section className="group hidden-section">
-          <button type="button" className="more-button" onClick={() => setShowHidden(!showHidden)}>
-            {showHidden ? 'Zavrieť skryté cviky' : `Skryté cviky (${hidden.length})`}
-          </button>
-          {showHidden && (
-            <ul className="list">
-              {[...hidden].sort(byOrder).map((e) => (
-                <li key={e.id}>
-                  <ExerciseRow exercise={e} play={autoplayVideos} parentName={e.parentId ? nameOf.get(e.parentId) : undefined} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
       <Footer />
 
-      {!sorting && (
+      {!sorting && !selecting && (
         <Link to="/exercises/new" className="fab">
           + Nový cvik
         </Link>
+      )}
+
+      {selecting && (
+        <div className="select-bar" role="toolbar" aria-label="Označené cviky">
+          <button type="button" className="icon-button" aria-label="Zrušiť označenie" onClick={() => setSelected([])}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+          <span className="select-count">Označené: {selected.length}</span>
+          <button type="button" className="button button-small button-ghost with-icon" onClick={hideSelected}>
+            <ActionIcon name={filters.hidden ? 'show' : 'hide'} />
+            {filters.hidden ? 'Zobraziť' : 'Skryť'}
+          </button>
+          {selectedExercises.every(canDeleteExercise) && (
+            <button type="button" className="button button-small button-danger-ghost with-icon" onClick={deleteSelected}>
+              <ActionIcon name="delete" />
+              Vymazať
+            </button>
+          )}
+        </div>
       )}
     </div>
   )
 }
 
 /** One exercise in the list. With a handle it is in "Usporiadať" mode and does not open. */
+const LONG_PRESS_MS = 500
+
 function ExerciseRow({
   exercise,
   handle,
   play,
   variants = 0,
   parentName,
+  selecting = false,
+  selected = false,
+  onSelect,
 }: {
   exercise: Exercise
   handle?: ReactNode
   play: boolean
   variants?: number
   parentName?: string
+  selecting?: boolean
+  selected?: boolean
+  onSelect?: () => void
 }) {
+  const timer = useRef<number | undefined>(undefined)
+  const startAt = useRef({ x: 0, y: 0 })
+  const longPressed = useRef(false)
+
+  const cancelPress = () => window.clearTimeout(timer.current)
+  const press = {
+    onPointerDown: (e: { clientX: number; clientY: number }) => {
+      if (!onSelect) return
+      longPressed.current = false
+      startAt.current = { x: e.clientX, y: e.clientY }
+      cancelPress()
+      timer.current = window.setTimeout(() => {
+        longPressed.current = true
+        navigator.vibrate?.(30)
+        onSelect()
+      }, LONG_PRESS_MS)
+    },
+    onPointerMove: (e: { clientX: number; clientY: number }) => {
+      // scrolling is not a long press
+      if (Math.abs(e.clientX - startAt.current.x) > 10 || Math.abs(e.clientY - startAt.current.y) > 10) cancelPress()
+    },
+    onPointerUp: cancelPress,
+    onPointerCancel: cancelPress,
+    onPointerLeave: cancelPress,
+    onContextMenu: (e: MouseEvent) => {
+      if (onSelect) e.preventDefault()
+    },
+  }
+
+  function onClick(e: MouseEvent) {
+    if (longPressed.current) {
+      e.preventDefault()
+      longPressed.current = false
+      return
+    }
+    if (selecting) {
+      e.preventDefault()
+      onSelect?.()
+    }
+  }
+
   const media = exerciseMedia(exercise)
   const content = (
     <>
@@ -272,7 +336,12 @@ function ExerciseRow({
         <span className="row-sub">
           {parentName ? `Variant cviku ${parentName}` : timingSummary(exercise)}
         </span>
-        {variants > 0 && <span className="variant-badge">{variantCount(variants)}</span>}
+        {(variants > 0 || !!exercise.equipment?.length) && (
+          <span className="row-tags">
+            {variants > 0 && <span className="variant-badge">{variantCount(variants)}</span>}
+            <EquipmentDots equipment={exercise.equipment} />
+          </span>
+        )}
       </span>
     </>
   )
@@ -287,11 +356,15 @@ function ExerciseRow({
   }
 
   return (
-    <div className={`row ${exercise.hidden ? 'row-hidden' : ''}`}>
-      <Link to={`/exercises/${exercise.id}`} className="row-link">
+    <div className={`row selectable-row ${exercise.hidden ? 'row-hidden' : ''} ${selected ? 'row-selected' : ''}`} {...press}>
+      <Link to={`/exercises/${exercise.id}`} className="row-link" onClick={onClick} draggable={false}>
         {content}
       </Link>
-      {!exercise.hidden && (
+      {selecting ? (
+        <span className={`select-mark ${selected ? 'select-mark-on' : ''}`} aria-hidden="true">
+          {selected ? '✓' : ''}
+        </span>
+      ) : !exercise.hidden && (
         <StarButton
           on={!!exercise.favorite}
           label={exercise.name}

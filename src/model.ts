@@ -53,6 +53,8 @@ export interface Exercise extends Timing, Author {
    * and picture only – the times are set for the whole exercise. Only one level, a variant has no variants.
    */
   parentId?: string
+  /** Equipment needed (TRX, Kettlebell…) – see equipment.tsx. Changed like the rest of the exercise. */
+  equipment?: string[]
 }
 
 /** Parts of a training. Older trainings have no parts – all their exercises are in the main part. */
@@ -105,8 +107,19 @@ export interface Training extends Author {
   group?: string // who the training is for: one of TRAINING_GROUPS, or '' / missing
   warmupSeconds?: number // total time of the warm-up (its exercises have no sets or reps)
   cooldownSeconds?: number // total time of the cool-down
+  /**
+   * Main part written by hand (the coach has no such exercises in the app yet): the text and the
+   * total time of the main part. When set, the main part has no exercises from the library.
+   */
+  mainText?: string
+  mainSeconds?: number
   private?: boolean // only the author sees it
   updatedAt: number
+}
+
+/** Name of a training; without a name its type and group ("Kumite - kopy · Prípravka"). */
+export function trainingTitle(t: { name: string; tag?: string; group?: string }): string {
+  return t.name.trim() || [t.tag, t.group].filter(Boolean).join(' · ') || 'Tréning'
 }
 
 /** A training type added by a coach (in addition to TRAINING_TAGS). Everybody can use it. */

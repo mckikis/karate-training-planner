@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { exerciseMedia, sectionLabel, tagClass, type Exercise, type Section, type TrainingItem } from '../model'
+import { exerciseMedia, sectionLabel, tagClass, trainingTitle, type Exercise, type Section, type TrainingItem } from '../model'
 import { canEditTraining, deleteTraining, setHidden, updateTraining, useData } from '../cloud'
 import { clockAt, formatDate, formatDuration, timingSummary, trainingPlan } from '../time'
 import { ActionIcon, AuthorNote, DetailActions, ItemVariants, Media, Thumb, TopBar } from '../components'
 import { updateSettings, useSettings } from '../settings'
 import { confirmDialog } from '../confirm'
+import { EquipmentChips, EquipmentDots, itemEquipment } from '../equipment'
 
 export default function TrainingDetailPage() {
   const id = useParams().id ?? ''
@@ -23,7 +24,7 @@ export default function TrainingDetailPage() {
   const mine = canEditTraining(training)
 
   async function remove() {
-    const ok = await confirmDialog(`Natrvalo vymazať „${training!.name}“? Zmizne aj ostatným trénerom.`, {
+    const ok = await confirmDialog(`Natrvalo vymazať „${trainingTitle(training!)}“? Zmizne aj ostatným trénerom.`, {
       confirmLabel: 'Vymazať',
       danger: true,
     })
@@ -74,7 +75,7 @@ export default function TrainingDetailPage() {
         {training.startTime && ` · ${training.startTime}`}
         {training.hidden && ' · skrytý'}
       </p>
-      <h1 className="page-title">{training.name}</h1>
+      <h1 className="page-title">{trainingTitle(training)}</h1>
       <div className="tag-row">
         {training.tag && <span className={`tag tag-large tinted ${tagClass(training.tag)}`}>{training.tag}</span>}
         {training.group && <span className="tag tag-large">{training.group}</span>}
@@ -126,6 +127,9 @@ export default function TrainingDetailPage() {
                 </span>
               </header>
             )}
+            {section === 'main' && plan.mainText !== undefined && (
+              <p className="main-text">{plan.mainText.trim() || 'Hlavná časť bez popisu.'}</p>
+            )}
             <ol className={`plan ${bigTrainingMedia ? 'plan-big' : ''}`}>
               {inPart.map(({ entry: { item, start: itemStart, end: itemEnd, breakAfter }, index }) => {
                 const media = exerciseMedia(exerciseOf(item))
@@ -145,7 +149,9 @@ export default function TrainingDetailPage() {
                             {at(itemStart)} – {at(itemEnd)}
                           </span>
                         )}
-                        <span className="row-title">{item.name}</span>
+                        <span className="row-title">
+                          {item.name} <EquipmentDots equipment={itemEquipment(item, data.exercises)} />
+                        </span>
                         <ItemVariants name={item.name} variants={item.variants} />
                         {!simple && (
                           <span className="row-sub">
@@ -298,6 +304,7 @@ function ItemSheet({
         </p>
         <h1 className="page-title">{item.name}</h1>
         {exercise?.description && <p className="body-text">{exercise.description}</p>}
+        <EquipmentChips equipment={itemEquipment(item, variants)} />
         {!!item.variants?.length && (
           <section className="card">
             <h2 className="card-title">Varianty v tomto tréningu</h2>

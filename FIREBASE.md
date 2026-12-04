@@ -54,6 +54,7 @@ Pravidlá pre kľúče:
 | poradie cvikov a kategórií, „Len na čas“ | len pre seba | pre všetkých |
 | obľúbené, skryté cviky a tréningy | pre seba | pre seba |
 | nový typ tréningu | pridá, používajú ho všetci | rovnako |
+| nové vybavenie (s farbou) | pridá, zaškrtnúť ho môžu všetci | rovnako |
 
 **Po každej zmene súboru `firestore.rules` ho treba znova vložiť do Firebase (krok 3) a dať Publish.**
 

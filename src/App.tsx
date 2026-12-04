@@ -1,4 +1,5 @@
-import { HashRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import { useLayoutEffect, type ReactNode } from 'react'
+import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import ExercisesPage from './pages/ExercisesPage'
 import ExerciseDetailPage from './pages/ExerciseDetailPage'
 import ExerciseFormPage from './pages/ExerciseFormPage'
@@ -12,14 +13,46 @@ import TimerPage from './pages/TimerPage'
 import { useError, useSession } from './cloud'
 import { ConfirmHost } from './confirm'
 
+/** A new screen fades in softly (a new element for every address, so the animation runs again). */
+function Animated({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const navigation = useNavigationType()
+  // A newly opened screen starts at the top; going back keeps where the coach was.
+  useLayoutEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, navigation])
+  return (
+    <div key={pathname} className="route-in">
+      {children}
+    </div>
+  )
+}
+
+/** Which tab is open: 0 Cviky, 1 Časomiera, 2 Tréningy, -1 none (Nastavenia). */
+function tabIndex(pathname: string): number {
+  if (pathname.startsWith('/exercises') || pathname.startsWith('/categories')) return 0
+  if (pathname.startsWith('/timer')) return 1
+  if (pathname.startsWith('/trainings')) return 2
+  return -1
+}
+
 /** Screens with the bottom navigation. */
 function TabLayout() {
+  const index = tabIndex(useLocation().pathname)
   return (
     <div className="app">
       <main className="content">
-        <Outlet />
+        <Animated>
+          <Outlet />
+        </Animated>
       </main>
       <nav className="tabbar" aria-label="Hlavná navigácia">
+        {/* the purple line above the open tab – it slides to the next one */}
+        <span
+          className="tab-indicator"
+          aria-hidden="true"
+          style={{ transform: `translateX(${Math.max(0, index) * 100}%)`, opacity: index < 0 ? 0 : 1 }}
+        />
         <NavLink to="/exercises" className="tab">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <rect x="4" y="3" width="16" height="18" rx="2" />
@@ -81,10 +114,10 @@ export default function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/timer" element={<TimerPage />} />
         </Route>
-        <Route path="/exercises/new" element={<ExerciseFormPage />} />
-        <Route path="/exercises/:id/edit" element={<ExerciseFormPage />} />
-        <Route path="/trainings/new" element={<TrainingFormPage />} />
-        <Route path="/trainings/:id/edit" element={<TrainingFormPage />} />
+        <Route path="/exercises/new" element={<Animated><ExerciseFormPage /></Animated>} />
+        <Route path="/exercises/:id/edit" element={<Animated><ExerciseFormPage /></Animated>} />
+        <Route path="/trainings/new" element={<Animated><TrainingFormPage /></Animated>} />
+        <Route path="/trainings/:id/edit" element={<Animated><TrainingFormPage /></Animated>} />
         <Route path="*" element={<Navigate to="/trainings" replace />} />
       </Routes>
     </HashRouter>

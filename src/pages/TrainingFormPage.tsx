@@ -16,14 +16,26 @@ import {
   type Section,
   type Training,
   type TrainingItem,
+  trainingTitle,
 } from '../model'
-import { addTrainingType, canEditTraining, isMine, saveTraining, useData } from '../cloud'
+import { addTrainingType, canEditTraining, isMine, me, saveTraining, useData } from '../cloud'
 import { clockAt, formatDate, formatDuration, sectionItems, todayIso, trainingPlan, trainingSeconds, variantCount } from '../time'
 import { DurationField, ItemVariants, Thumb, TopBar } from '../components'
 import { SortableList } from '../sortable'
 import { useSettings } from '../settings'
 import { TRAINING_TEMPLATE } from '../trainingTemplate'
 import { TimingFields } from './TimingFields'
+import { EquipmentDots, itemEquipment } from '../equipment'
+import {
+  activeFilters,
+  ExerciseActiveFilters,
+  defaultAuthors,
+  ExerciseFilterSheet,
+  NO_FILTER,
+  passesFilter,
+  type ExerciseFilter,
+} from '../exerciseFilters'
+import { FilterButton } from '../filterSheet'
 
 // A pause after an exercise is added on purpose with "+ Pauza po cviku".
 const DEFAULT_REST_AFTER = 0
@@ -56,7 +68,7 @@ export default function TrainingFormPage() {
   const [name, setName] = useState('')
   const [date, setDate] = useState(todayIso())
   const [startTime, setStartTime] = useState(DEFAULT_START_TIME)
-  const [tag, setTag] = useState(TRAINING_TAGS[0])
+  const [tag, setTag] = useState('') // must be chosen
   const [coach, setCoach] = useState('')
   const [group, setGroup] = useState('')
   const [description, setDescription] = useState('')
@@ -66,6 +78,10 @@ export default function TrainingFormPage() {
   const [cooldown, setCooldown] = useState<TrainingItem[]>([])
   const [warmupSeconds, setWarmupSeconds] = useState(0)
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
+  // Main part written by hand instead of picked exercises (undefined = picked exercises).
+  const [mainText, setMainText] = useState<string>()
+  const [mainSeconds, setMainSeconds] = useState(TRAINING_TEMPLATE.mainMinutes * 60)
+  const [missing, setMissing] = useState<string[]>([])
   const [picking, setPicking] = useState<Section | null>(null)
   const [copying, setCopying] = useState(false)
   const [addingType, setAddingType] = useState(false)
@@ -117,6 +133,8 @@ export default function TrainingFormPage() {
       setCooldown(sectionItems(t.items, 'cooldown'))
       setWarmupSeconds(t.warmupSeconds ?? 0)
       setCooldownSeconds(t.cooldownSeconds ?? 0)
+      setMainText(t.mainText)
+      if (t.mainSeconds) setMainSeconds(t.mainSeconds)
     } else if (!editingId) {
       const last = data.trainings.filter(isMine).sort((a, b) => b.createdAt - a.createdAt)[0]
       if (last?.startTime) setStartTime(last.startTime)
@@ -178,6 +196,8 @@ export default function TrainingFormPage() {
     setCooldown(sectionItems(t.items, 'cooldown'))
     setWarmupSeconds(t.warmupSeconds ?? 0)
     setCooldownSeconds(t.cooldownSeconds ?? 0)
+    setMainText(t.mainText)
+    if (t.mainSeconds) setMainSeconds(t.mainSeconds)
     setCopying(false)
   }
 
@@ -196,14 +216,37 @@ export default function TrainingFormPage() {
   }
 
   function save() {
-    if (!name.trim()) {
-      setError('Zadaj názov tréningu.')
+    // The name is optional; the type, the group and some time are required.
+    const manual = mainText !== undefined
+    const total = trainingPlan({
+      items: [...warmup, ...(manual ? [] : main), ...cooldown],
+      warmupSeconds,
+      cooldownSeconds,
+      mainText,
+      mainSeconds,
+    }).total
+    const problems = [
+      ...(!tag ? ['tag'] : []),
+      ...(!group ? ['group'] : []),
+      ...(total <= 0 ? ['time'] : []),
+    ]
+    setMissing(problems)
+    if (problems.length > 0) {
+      setError(
+        [
+          !tag && 'Vyber typ tréningu.',
+          !group && 'Vyber, pre koho je tréning.',
+          total <= 0 && 'Tréning musí trvať viac ako 0 minút – pridaj cviky alebo nastav čas častí.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
     const items = [
       ...warmup.map((item) => ({ ...item, section: 'warmup' as const })),
-      ...main.map((item) => ({ ...item, section: 'main' as const })),
+      ...(manual ? [] : main.map((item) => ({ ...item, section: 'main' as const }))),
       ...cooldown.map((item) => ({ ...item, section: 'cooldown' as const })),
     ]
     const id = saveTraining(editingId, {
@@ -217,6 +260,8 @@ export default function TrainingFormPage() {
       items,
       warmupSeconds,
       cooldownSeconds,
+      mainText: manual ? mainText : undefined,
+      mainSeconds: manual ? mainSeconds : undefined,
       private: isPrivate,
       updatedAt: Date.now(),
       done: editing?.done,
@@ -247,7 +292,13 @@ export default function TrainingFormPage() {
     )
   }
 
-  const plan = trainingPlan({ items: [...warmup, ...main, ...cooldown], warmupSeconds, cooldownSeconds })
+  const plan = trainingPlan({
+    items: [...warmup, ...(mainText !== undefined ? [] : main), ...cooldown],
+    warmupSeconds,
+    cooldownSeconds,
+    mainText,
+    mainSeconds,
+  })
   const at = (offset: number) => (startTime ? clockAt(startTime, offset) : formatDuration(offset))
   const typeNames = [...TRAINING_TAGS, ...data.trainingTypes.map((t) => t.name).filter((n) => !TRAINING_TAGS.includes(n))]
   // Show an old tag that is no longer in the list, so it is not lost when editing.
@@ -270,7 +321,9 @@ export default function TrainingFormPage() {
           renderItem={(item, handle) => (
             <div className="row part-row">
               <span className="row-main">
-                <span className="row-title">{item.name}</span>
+                <span className="row-title">
+                  {item.name} <EquipmentDots equipment={itemEquipment(item, data.exercises)} />
+                </span>
                 <ItemVariants name={item.name} variants={item.variants} />
               </span>
               {handle}
@@ -298,11 +351,11 @@ export default function TrainingFormPage() {
 
       <div className="form">
         <label className="field">
-          <span className="field-label">Názov</span>
+          <span className="field-label">Názov (nepovinný)</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="napr. Prípravka – kopy a hry" />
         </label>
 
-        <div className="grid-2">
+        <div className="grid-2 date-time">
           <label className="field">
             <span className="field-label">Dátum</span>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -314,8 +367,8 @@ export default function TrainingFormPage() {
         </div>
 
         <div className="grid-2">
-          <label className="field">
-            <span className="field-label">Typ tréningu</span>
+          <label className={`field ${missing.includes('tag') && !tag ? 'field-missing' : ''}`}>
+            <span className="field-label">Typ tréningu *</span>
             <select
               value={tag}
               onChange={(e) => {
@@ -323,6 +376,9 @@ export default function TrainingFormPage() {
                 else setTag(e.target.value)
               }}
             >
+              <option value="" disabled>
+                Vyber typ
+              </option>
               {tags.map((t) => (
                 <option key={t}>{t}</option>
               ))}
@@ -358,8 +414,8 @@ export default function TrainingFormPage() {
           </div>
         )}
 
-        <div className="field">
-          <span className="field-label">Pre koho</span>
+        <div className={`field ${missing.includes('group') && !group ? 'field-missing' : ''}`}>
+          <span className="field-label">Pre koho *</span>
           <div className="segmented segmented-3" role="group" aria-label="Pre koho">
             {TRAINING_GROUPS.map((g) => (
               <button
@@ -399,6 +455,44 @@ export default function TrainingFormPage() {
         {simplePart('warmup', warmupSeconds, setWarmupSeconds, plan.warmup.start, plan.warmup.end)}
 
         <Part section="main" clock={`${at(plan.mainStart)} – ${at(plan.mainEnd)}`} duration={plan.mainEnd - plan.mainStart}>
+          <div className="segmented" role="group" aria-label="Hlavná časť">
+            <button
+              type="button"
+              className={`segment ${mainText === undefined ? 'segment-on' : ''}`}
+              aria-pressed={mainText === undefined}
+              onClick={() => setMainText(undefined)}
+            >
+              Vybrať cviky
+            </button>
+            <button
+              type="button"
+              className={`segment ${mainText !== undefined ? 'segment-on' : ''}`}
+              aria-pressed={mainText !== undefined}
+              onClick={() => setMainText((text) => text ?? '')}
+            >
+              Napísať ručne
+            </button>
+          </div>
+          {mainText !== undefined ? (
+            <>
+              <label className="field">
+                <span className="field-label">Cviky hlavnej časti</span>
+                <textarea
+                  rows={6}
+                  value={mainText}
+                  onChange={(e) => setMainText(e.target.value)}
+                  placeholder={'napr.\nKizami zuki 3 × 10\nGyaku zuki 3 × 10\nZápasy 5 × 1 min'}
+                />
+              </label>
+              <div className="grid-2">
+                <DurationField label="Celkový čas: hlavná časť" value={mainSeconds} onChange={setMainSeconds} step={60} />
+              </div>
+              {main.length > 0 && (
+                <p className="hint">Vybrané cviky ({main.length}) ostanú uložené, keď prepneš späť na „Vybrať cviky“.</p>
+              )}
+            </>
+          ) : (
+          <>
           {main.length > 1 && <p className="hint">Poradie cvikov zmeníš potiahnutím za ⠿.</p>}
           <SortableList
             className="item-list"
@@ -411,7 +505,9 @@ export default function TrainingFormPage() {
                 <header className="item-head">
                   <span className="item-number">{index + 1}</span>
                   <span className="item-title">
-                    <span className="item-name">{item.name}</span>
+                    <span className="item-name">
+                      {item.name} <EquipmentDots equipment={itemEquipment(item, data.exercises)} />
+                    </span>
                     <ItemVariants name={item.name} variants={item.variants} />
                     <span className="item-clock">
                       {at(start)} – {at(end)} · {formatDuration(end - start)} min
@@ -442,6 +538,8 @@ export default function TrainingFormPage() {
           <button type="button" className="button button-outline" onClick={() => setPicking('main')}>
             {main.length === 0 ? '+ Vybrať cviky: hlavná časť' : '+ Pridať alebo odobrať cviky'}
           </button>
+          </>
+          )}
         </Part>
 
         {simplePart('cooldown', cooldownSeconds, setCooldownSeconds, plan.cooldown.start, plan.cooldown.end)}
@@ -492,11 +590,12 @@ function ExercisePicker({
 }) {
   const data = useData()
   const categories = [...data.categories].sort(byOrder)
-  const { autoplayVideos, othersExercises } = useSettings()
+  const { autoplayVideos } = useSettings()
   // Same exercises as in the library (Cviky), plus the ones already in the training.
   const shownToMe = data.exercises.filter(
     (e) =>
-      othersExercises || e.isDefault || e.byAdmin || isMine(e) || selectedIds.includes(e.id) || selectedVariants.includes(e.id),
+      // picked ones stay visible even when the filter would hide them
+      !e.hidden || selectedIds.includes(e.id) || selectedVariants.includes(e.id),
   )
   // Variants are listed under their exercise, not on their own.
   const exercises = shownToMe.filter((e) => !e.parentId)
@@ -510,24 +609,28 @@ function ExercisePicker({
   const [openVariants, setOpenVariants] = useState<string[]>(() =>
     data.exercises.filter((v) => v.parentId && selectedVariants.includes(v.id)).map((v) => v.parentId!),
   )
-  const [filter, setFilter] = useState<string | 'all'>('all')
+  const [filters, setFilters] = useState<ExerciseFilter>(NO_FILTER)
+  const [showFilters, setShowFilters] = useState(false)
+  const authorsByDefault = defaultAuthors(exercises, me().name)
   const query = search.trim().toLowerCase()
   const visible = exercises.filter(
     (e) =>
       !e.hidden &&
-      (filter === 'all' || e.categoryId === filter) &&
+      (selectedIds.includes(e.id) || passesFilter(e, filters, variantsOf(e.id), authorsByDefault)) &&
       (!query ||
         e.name.toLowerCase().includes(query) ||
         variantsOf(e.id).some((v) => v.name.toLowerCase().includes(query))),
   )
-  const withExercises = categories.filter((c) => exercises.some((e) => !e.hidden && e.categoryId === c.id))
+  const filtering = !!query || activeFilters(filters) > 0
 
   return (
     <div className="page page-form page-with-bar">
       <header className="topbar">
         <span />
         <h1 className="topbar-title">{title}</h1>
-        <span />
+        <div className="topbar-right">
+          <FilterButton count={activeFilters(filters)} onClick={() => setShowFilters(true)} />
+        </div>
       </header>
 
       <input
@@ -539,26 +642,24 @@ function ExercisePicker({
         onChange={(e) => setSearch(e.target.value)}
       />
 
-      <div className="chips" role="group" aria-label="Filtrovať podľa kategórie">
-        <button type="button" className={`chip ${filter === 'all' ? 'chip-on' : ''}`} onClick={() => setFilter('all')}>
-          Všetky
-        </button>
-        {withExercises.map((c) => (
-          <button
-            type="button"
-            key={c.id}
-            className={`chip ${filter === c.id ? 'chip-on' : ''}`}
-            onClick={() => setFilter(c.id)}
-          >
-            {c.name}
-          </button>
-        ))}
-      </div>
+      <ExerciseActiveFilters value={filters} onChange={setFilters} categories={categories} exercises={exercises} />
+
+      {showFilters && (
+        <ExerciseFilterSheet
+          value={filters}
+          onApply={setFilters}
+          onClose={() => setShowFilters(false)}
+          exercises={exercises.filter((e) => !e.hidden)}
+          categories={categories}
+          myName={me().name}
+          withHidden={false}
+        />
+      )}
 
       {categories.map((c) => {
         const inCategory = visible.filter((e) => e.categoryId === c.id).sort(byFavoriteThenOrder)
         if (inCategory.length === 0) return null
-        const open = !!query || filter !== 'all' || expanded.includes(c.id)
+        const open = filtering || expanded.includes(c.id)
         // Selected exercises stay visible even if they are after the first 7.
         const shown = open
           ? inCategory
@@ -581,10 +682,15 @@ function ExercisePicker({
                       <Thumb {...exerciseMedia(e)} label={e.name} play={autoplayVideos} />
                       <span className="row-main">
                         <span className="row-title">{e.name}</span>
-                        {variants.length > 0 && (
-                          <span className="variant-badge">
-                            {variantCount(variants.length)}
-                            {picked > 0 && ` · vybrané ${picked}`}
+                        {(variants.length > 0 || !!e.equipment?.length) && (
+                          <span className="row-tags">
+                            {variants.length > 0 && (
+                              <span className="variant-badge">
+                                {variantCount(variants.length)}
+                                {picked > 0 && ` · vybrané ${picked}`}
+                              </span>
+                            )}
+                            <EquipmentDots equipment={e.equipment} />
                           </span>
                         )}
                       </span>
@@ -614,7 +720,9 @@ function ExercisePicker({
                                 <input type="checkbox" checked={on} onChange={() => onToggleVariant(e, v)} />
                                 <span className="check-box" aria-hidden="true">{on ? '✓' : ''}</span>
                                 <Thumb {...exerciseMedia(v)} label={v.name} play={autoplayVideos} />
-                                <span className="row-title">{v.name}</span>
+                                <span className="row-title">
+                                  {v.name} <EquipmentDots equipment={v.equipment} />
+                                </span>
                                 {v.favorite && <span className="star-mark" aria-label="Obľúbený">★</span>}
                               </label>
                             </li>
@@ -626,7 +734,7 @@ function ExercisePicker({
                 )
               })}
             </ul>
-            {!query && filter === 'all' && inCategory.length > SHOW_FIRST && (open || inCategory.length > shown.length) && (
+            {!filtering && inCategory.length > SHOW_FIRST && (open || inCategory.length > shown.length) && (
               <button
                 type="button"
                 className="more-button"
@@ -652,11 +760,10 @@ function ExercisePicker({
 /** List of trainings to copy into the new one (own and – with "iní tréneri" – the others'). */
 function TrainingCopyList({ onPick, onCancel }: { onPick: (t: Training) => void; onCancel: () => void }) {
   const data = useData()
-  const { othersTrainings } = useSettings()
   const [search, setSearch] = useState('')
   const query = search.trim().toLowerCase()
   const trainings = data.trainings
-    .filter((t) => (isMine(t) || othersTrainings) && (!query || t.name.toLowerCase().includes(query)))
+    .filter((t) => !query || trainingTitle(t).toLowerCase().includes(query))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.startTime ?? '').localeCompare(a.startTime ?? ''))
 
   return (
@@ -689,7 +796,7 @@ function TrainingCopyList({ onPick, onCancel }: { onPick: (t: Training) => void;
               <li key={t.id}>
                 <button type="button" className={`row training-row copy-row ${tint ? `tinted ${tint}` : ''}`} onClick={() => onPick(t)}>
                   <span className="row-main">
-                    <span className="row-title">{t.name}</span>
+                    <span className="row-title">{trainingTitle(t)}</span>
                     <span className="row-sub">
                       {formatDate(t.date)}
                       {t.group && ` · ${t.group}`} · {t.tag}

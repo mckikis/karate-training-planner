@@ -59,9 +59,10 @@ erDiagram
 | `members/{uid}` | `name`, `key`, `admin` | len daný tréner |
 | `prefs/{uid}` | `favorites`, `hidden`, `order`, `timeOnly`, `timing` – osobné nastavenia | len daný tréner |
 | `categories` | `name`, `order`, `timeOnly`, `private`, `starterKey`, autor | všetci tréneri; súkromné len autor |
-| `exercises` | `name`, `description`, `categoryId`, `order`, Timing, `mediaId` / `mediaFile`, `isDefault`, `byAdmin`, `private`, `parentId` (variant iného cviku), autor | všetci; mení autor alebo správca |
-| `trainings` | `name`, `description`, `date`, `startTime`, `tag`, `group`, `items`, `warmupSeconds`, `cooldownSeconds`, `done`, `doneAt`, `coach`, `private`, autor | všetci; mení autor alebo správca |
+| `exercises` | `name`, `description`, `categoryId`, `order`, Timing, `mediaId` / `mediaFile`, `isDefault`, `byAdmin`, `private`, `parentId` (variant iného cviku), `equipment` (potrebné vybavenie), autor | všetci; mení autor alebo správca |
+| `trainings` | `name`, `description`, `date`, `startTime`, `tag`, `group`, `items`, `warmupSeconds`, `cooldownSeconds`, `done`, `doneAt`, `coach`, `mainText` + `mainSeconds` (hlavná časť napísaná ručne), `private`, autor | všetci; mení autor alebo správca |
 | `trainingTypes` | vlastné typy tréningov | všetci |
+| `equipment` | vybavenie pridané trénermi: `name`, `group` (karate / strength / plyo / other = farba bodky) | všetci; mení autor alebo správca |
 | `appSettings/global` | `starterSeeded` – predvolené dáta už sú vo Firebase; `removedStarter` – predvolené položky, ktoré správca vymazal | číta každý, zapisuje správca |
 | `media/{id}/chunks/{n}` | obrázok alebo video rozdelené na kúsky po 900 kB | všetci; maže autor alebo správca |
 
@@ -152,6 +153,9 @@ Ostatné: `model.ts` (typy, typy tréningov a farby, skupiny a ich čas začiatk
 | Nový tréning | šablóna alebo kópia; čas začiatku podľa skupiny (Prípravka 16:30, Starší 17:00) |
 | Pauza po cviku | v hlavnej časti medzi cvikmi; pridá sa tlačidlom „+ Pauza po cviku“ (predvolene žiadna), dĺžka sa zadá alebo vyberie 30 s / 1 / 2 / 3 min; časomiera ju odpočíta ako „Prestávka“ |
 | Médium z aplikácie | najviac 40 MB (K3) |
+| Úprava média | pred nahratím: obrázok orezaný na canvas (JPEG, najviac 1600 px), video prehrané a nahraté z canvasu cez MediaRecorder (MP4, ak to prehliadač vie, najviac 720 px); ukladá sa len upravená verzia (`src/mediaEditor.tsx`) |
+| Vybavenie | zoznam a farby v `src/equipment.tsx`; vlastné vybavenie sa uloží pri cviku a zo všetkých cvikov sa skladá zoznam pre všetkých |
+| Hlasitosť časomiery | `timerVolume` v nastaveniach telefónu (localStorage), predvolene 70 %; nie je vo Firebase, každý tréner si ju nastaví sám |
 
 ## 8. Obrazovky a navigácia
 

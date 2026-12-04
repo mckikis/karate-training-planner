@@ -16,6 +16,18 @@ export interface Settings {
   timerSwitchSeconds: number // time for the swap
   timerAtoshi: boolean // "Atoshi baraku": beep and a different blue 15 s before the end of a set
   timerDefaults: number // version of the timer defaults saved in this phone
+  timerVolume: number // loudness of the timer beeps in % (0–100); each coach sets it in their own phone
+  /** Own timer values before a ready-made timer (Tabata…) was picked – a second tap brings them back. */
+  timerBeforePreset: TimerValues | null
+}
+
+export interface TimerValues {
+  timerSets: number
+  timerWork: number
+  timerRest: number
+  timerPrep: number
+  timerSwitchEvery: number
+  timerAtoshi: boolean
 }
 
 const KEY = 'karate-training-planner-settings'
@@ -32,6 +44,8 @@ const DEFAULTS: Settings = {
   timerSwitchSeconds: 5,
   timerAtoshi: false,
   timerDefaults: 3,
+  timerVolume: 70, // a little louder than the beeps before this setting existed
+  timerBeforePreset: null,
 }
 
 /** Raise when the timer defaults change: phones that saved older values get the new ones once. */
@@ -74,6 +88,11 @@ export function updateSettings(change: Partial<Settings>) {
 function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+/** Current settings outside React (e.g. the volume of a beep). */
+export function getSettings(): Settings {
+  return current
 }
 
 export function useSettings(): Settings {

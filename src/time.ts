@@ -82,6 +82,7 @@ export interface PlanPart {
 export interface TrainingPlan {
   warmup: PlanPart // one block with a total time (no sets or reps)
   main: ScheduleRow[] // each exercise with its own times, counted from the start of the training
+  mainText?: string // main part written by hand (then main is empty)
   mainStart: number
   mainEnd: number
   cooldown: PlanPart
@@ -92,15 +93,23 @@ export interface TrainingPlan {
  * Times of the whole training: warm-up (its total time), then the main part exercise by exercise
  * (the break after the last main exercise is not counted), then the cool-down (its total time).
  */
-export function trainingPlan(t: { items: TrainingItem[]; warmupSeconds?: number; cooldownSeconds?: number }): TrainingPlan {
+export function trainingPlan(t: {
+  items: TrainingItem[]
+  warmupSeconds?: number
+  cooldownSeconds?: number
+  mainText?: string
+  mainSeconds?: number
+}): TrainingPlan {
   const warmupEnd = Math.max(0, Math.round(t.warmupSeconds ?? 0))
-  const mainItems = sectionItems(t.items, 'main')
+  const manual = typeof t.mainText === 'string'
+  const mainItems = manual ? [] : sectionItems(t.items, 'main')
   const main = schedule(mainItems).map((row) => ({ ...row, start: row.start + warmupEnd, end: row.end + warmupEnd }))
-  const mainEnd = warmupEnd + trainingSeconds(mainItems)
+  const mainEnd = warmupEnd + (manual ? Math.max(0, Math.round(t.mainSeconds ?? 0)) : trainingSeconds(mainItems))
   const cooldownEnd = mainEnd + Math.max(0, Math.round(t.cooldownSeconds ?? 0))
   return {
     warmup: { start: 0, end: warmupEnd, items: sectionItems(t.items, 'warmup') },
     main,
+    mainText: manual ? t.mainText : undefined,
     mainStart: warmupEnd,
     mainEnd,
     cooldown: { start: mainEnd, end: cooldownEnd, items: sectionItems(t.items, 'cooldown') },
@@ -242,7 +251,7 @@ export function customTimerPhases(
  * set by set with the rests between sets and the breaks after it, cool-down (one block).
  */
 export function trainingTimerPhases(
-  t: { items: TrainingItem[]; warmupSeconds?: number; cooldownSeconds?: number },
+  t: { items: TrainingItem[]; warmupSeconds?: number; cooldownSeconds?: number; mainText?: string; mainSeconds?: number },
   prepSeconds: number,
 ): TimerPhase[] {
   const plan = trainingPlan(t)
@@ -252,6 +261,11 @@ export function trainingTimerPhases(
 
   if (prepSeconds > 0) phases.push({ kind: 'prep', seconds: Math.round(prepSeconds), exercise: 'Príprava', set: 1, sets: 1 })
   if (plan.warmup.end > 0) phases.push({ kind: 'work', seconds: plan.warmup.end, exercise: warmup, set: 1, sets: 1 })
+  // Main part written by hand: one block with the first line of the text.
+  if (plan.mainText !== undefined && plan.mainEnd > plan.mainStart) {
+    const firstLine = plan.mainText.trim().split('\n')[0].slice(0, 60)
+    phases.push({ kind: 'work', seconds: plan.mainEnd - plan.mainStart, exercise: firstLine ? `Hlavná časť: ${firstLine}` : 'Hlavná časť', set: 1, sets: 1 })
+  }
   plan.main.forEach(({ item, breakAfter }) => {
     const sets = Math.max(1, item.sets)
     for (let set = 1; set <= sets; set++) {

@@ -161,6 +161,13 @@ Funkcie mimo rozsahu verzie 1 (kap. 6), ktoré sú už doplnené v aplikácii. T
 - **6.6** Cvik môže mať **varianty** (napr. Frekvenčný rebrík → na jednej nohe, na oboch nohách, dnu-von): názov, popis a obrázok alebo video, bez vlastných časov. Variant pridá každý tréner, môže byť súkromný, obľúbený alebo skrytý ako bežný cvik. V zozname cvikov je pri cviku napísaný počet variantov.
 - **6.7** Pri tvorbe tréningu rozbalím pri cviku jeho varianty a zaškrtnem tie, ktoré sa budú cvičiť. Série, čas a pauzu zadávam pre celý cvik. V tréningu aj v časomiere sú varianty pod cvikom so šípkou ↳.
 
+- **6.8** Pri cviku a variante zadám potrebné vybavenie (výber z rozbaľovacieho zoznamu, aj viac naraz, aj vlastné). Pri cviku je malá farebná bodka: červená = karate (chrániče, opasok, lapy), modrá = silové (kettlebell, činky, TRX), zelená = plyometria (prekážky, bedňa, rebrík), žltá = iné.
+- **6.9** Cviky filtrujem podľa názvu, autora, vybavenia, obľúbených a skrytých – v Cvikoch aj pri výbere cvikov do tréningu. Skryté cviky sa zobrazia len s filtrom „Skryté“.
+- **6.10** Dlhým podržaním cviku označím viac cvikov naraz a skryjem ich alebo vymažem (vymazať môže autor a správca).
+- **6.11** Pred nahratím obrázok orežem (pomer strán, výrez) a video skrátim (od – do) a orežem; uloží sa len upravená verzia. Obrázok sa dá nahrať aj priamo v detaile cviku.
+- **6.12** Hlavnú časť tréningu môžem namiesto výberu cvikov napísať ručne s celkovým časom. Názov tréningu je nepovinný, typ a „Pre koho“ sú povinné, tréning musí trvať viac ako 0 minút.
+- **6.13** Časomiera má predvolené časomiery Tabata, Zápas 1 min, Zápas 2 min a Atoshi baraku. Hlasitosť časomiery nastavím v Nastaveniach (platí len v mojom telefóne a pamätá si ju).
+
 ### Akceptačné kritériá verzie 2
 
 | # | Funkcia | Postup | Očakávaný výsledok |
@@ -175,3 +182,7 @@ Funkcie mimo rozsahu verzie 1 (kap. 6), ktoré sú už doplnené v aplikácii. T
 | K26 | 6.4 | Nový tréning, skupina Prípravka | Čas začiatku je 16:30. |
 | K27 | 6.3 | Kopírovať tréning → vyberiem starší tréning | Skopíruje sa názov, typ, skupina, popis a cviky; dátum ostane dnešný. |
 | K28 | 6.6, 6.7 | Pridám cviku „Frekvenčný rebrík“ 3 varianty, v tréningu vyberiem 2 z nich | V zozname je „3 varianty“; v tréningu sú pod cvikom 2 varianty so šípkou ↳, čas cviku sa nezmení. |
+| K29 | 6.13 | Ťuknem na Tabata a Spustiť | Časomiera ide 8 × 0:30, pauza 0:15, odpočet 0:10 (spolu 5:55). |
+| K30 | 6.13 | V Nastaveniach posuniem hlasitosť na 30 % a zatvorím appku | Pri posúvaní pípne; po novom otvorení je hlasitosť 30 %. |
+| K31 | 6.10 | Podržím cvik, ťuknem na ďalšie dva, dám Skryť | Tri cviky zmiznú a sú vo filtri „Skryté“. |
+| K32 | 6.12 | Nový tréning bez typu alebo bez „Pre koho“ | Neuloží sa, appka napíše, čo chýba. |

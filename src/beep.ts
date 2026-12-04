@@ -4,7 +4,12 @@
  * With the ring/silent switch on silent, iPhone does not play these sounds.
  */
 
+import { getSettings } from './settings'
+
 let context: AudioContext | undefined
+
+/** Loudness at 100 % – 70 % (the default) is a little louder than the beeps used to be. */
+const MAX_GAIN = 0.6
 
 export function unlockAudio() {
   try {
@@ -19,8 +24,11 @@ export function unlockAudio() {
   }
 }
 
-function tone(frequency: number, seconds: number, volume = 0.35) {
+function tone(frequency: number, seconds: number, loudness = 1) {
   if (!context) return
+  // loudness 0 = the silent tone of unlockAudio(); at volume 0 % the timer does not beep at all.
+  const volume = loudness === 0 ? 0.0001 : loudness * MAX_GAIN * (Math.min(100, Math.max(0, getSettings().timerVolume)) / 100)
+  if (volume <= 0) return
   const oscillator = context.createOscillator()
   const gain = context.createGain()
   oscillator.type = 'sine'
@@ -31,6 +39,12 @@ function tone(frequency: number, seconds: number, volume = 0.35) {
   oscillator.connect(gain).connect(context.destination)
   oscillator.start(now)
   oscillator.stop(now + seconds + 0.02)
+}
+
+/** Beep in the settings while the volume is changed – sounds like the timer. */
+export function volumeTestBeep() {
+  unlockAudio()
+  tone(1320, 0.35)
 }
 
 /** 3, 2, 1 seconds before the end of a part. */

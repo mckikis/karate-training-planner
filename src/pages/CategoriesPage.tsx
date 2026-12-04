@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { byOrder, type Category } from '../model'
 import {
+  addCategory,
   canDeleteCategory,
   deleteCategory,
   isAdmin,
@@ -17,7 +19,17 @@ import { SortableList } from '../sortable'
 
 export default function CategoriesPage() {
   const data = useData()
+  const [newName, setNewName] = useState('')
+  const [newPrivate, setNewPrivate] = useState(false)
   if (!data.ready) return null
+
+  function add() {
+    const name = newName.trim()
+    if (!name) return
+    addCategory(name, newPrivate)
+    setNewName('')
+    setNewPrivate(false)
+  }
 
   // "Len na čas": the admin changes it for everybody, other coaches only for themselves.
   function toggleTimeOnly(c: Category) {
@@ -43,6 +55,30 @@ export default function CategoriesPage() {
   return (
     <div className="page">
       <TopBar title="Kategórie" />
+      <form
+        className="inline-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add()
+        }}
+      >
+        <input
+          placeholder="Nová kategória"
+          aria-label="Názov novej kategórie"
+          value={newName}
+          maxLength={40}
+          onChange={(e) => setNewName(e.target.value)}
+        />
+        <button type="submit" className="button button-small" disabled={!newName.trim()}>
+          + Pridať
+        </button>
+      </form>
+      {newName.trim() && (
+        <label className="check-line">
+          <input type="checkbox" checked={newPrivate} onChange={(e) => setNewPrivate(e.target.checked)} />
+          Súkromná – uvidíš ju len ty (inak ju uvidia všetci tréneri)
+        </label>
+      )}
       <p className="hint">
         Kategóriu presunieš potiahnutím za ⠿.
         {isAdmin()
