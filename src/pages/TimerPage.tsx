@@ -78,7 +78,7 @@ export default function TimerPage() {
     mode === 'custom'
       ? pauseOnly
         ? settings.timerRest > 0
-          ? [{ kind: 'rest', seconds: settings.timerRest, set: 1, sets: 1, exercise: 'Prestávka' }]
+          ? [{ kind: 'rest', seconds: settings.timerRest, set: 1, sets: 1, exercise: 'Prestávka', next: '' }]
           : []
         : customTimerPhases(custom)
       : training
@@ -233,7 +233,7 @@ export default function TimerPage() {
     if (pauseOnly) {
       const nextPhases: TimerPhase[] =
         settings.timerRest > 0
-          ? [{ kind: 'rest', seconds: settings.timerRest, set: 1, sets: 1, exercise: 'Prestávka' }]
+          ? [{ kind: 'rest', seconds: settings.timerRest, set: 1, sets: 1, exercise: 'Prestávka', next: '' }]
           : []
       if (nextPhases.length === 0) {
         setEditing(false)
