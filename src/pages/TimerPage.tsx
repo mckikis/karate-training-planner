@@ -5,7 +5,7 @@ import { trainingTitle } from '../model'
 import { DurationField, NumberField, PageHeader, SettingsLink } from '../components'
 import { confirmDialog } from '../confirm'
 import { atoshiBeep, finishBeep, longBeep, shortBeep, unlockAudio } from '../beep'
-import { updateSettings, useSettings, type TimerValues } from '../settings'
+import { TIMER_DEFAULTS, updateSettings, useSettings, type Settings } from '../settings'
 import {
   customTimerPhases,
   formatDate,
@@ -51,7 +51,8 @@ export default function TimerPage() {
   const engine = useRef<Engine | null>(null)
   const [, setTick] = useState(0)
   const [editing, setEditing] = useState(false)
-  const [pauseOnly, setPauseOnly] = useState(false)
+  // "Pauza" (ready-made timer): only one rest, no sets
+  const pauseOnly = settings.timerPreset === 'pause'
   const wakeLock = useRef<WakeLockLike | null>(null)
 
   const trainings = data.trainings
@@ -369,10 +370,7 @@ export default function TimerPage() {
           type="button"
           className={`segment ${mode === 'training' ? 'segment-on' : ''}`}
           aria-pressed={mode === 'training'}
-          onClick={() => {
-            setPauseOnly(false)
-            setMode('training')
-          }}
+          onClick={() => setMode('training')}
         >
           Podľa tréningu
         </button>
@@ -413,10 +411,10 @@ export default function TimerPage() {
         ▶ Spustiť
       </button>
       <p className="hint timer-hint">
-        Pre zvuky z časomiery vypni na mobile tichý režim. Hlasitosť nastavíš v Nastaveniach.
+        Na mobile vypni tichý režim, inak časomiera nepípa. Hlasitosť nastavíš v Nastaveniach.
       </p>
 
-      {mode === 'custom' && <Presets pauseOnly={pauseOnly} setPauseOnly={setPauseOnly}/>}
+      {mode === 'custom' && <Presets />}
     </div>
   )
 }
@@ -443,38 +441,34 @@ const PRESETS: Preset[] = [
   { id: 'atoshi', name: 'Atoshi baraku', icon: '⏱️', sets: 10, work: 15, rest: 15, prep: 10, plain: true },
 ]
 
-/** Own timer when nothing was saved before a preset was picked. */
-const OWN_DEFAULTS: TimerValues = {
-  timerSets: 4,
-  timerWork: 90,
-  timerRest: 30,
-  timerPrep: 10,
-  timerSwitchEvery: 0,
-  timerAtoshi: false,
+/** The chosen ready-made timer (remembered in the phone), undefined = own timer. */
+function activePreset(s: Settings): Preset | undefined {
+  return PRESETS.find((p) => p.id === s.timerPreset)
 }
 
-/** The preset whose times are in the fields right now (none when the coach changed them). */
-function activePreset(
-  s: { timerSets: number; timerWork: number; timerRest: number; timerPrep: number; timerSwitchEvery: number },
-  pauseOnly = false,
-) {
-  if (pauseOnly) {
-    return PRESETS.find((p) => p.id === 'pause')
-  }
-  return PRESETS.find(
-    (p) => p.sets === s.timerSets && p.work === s.timerWork && p.rest === s.timerRest && p.prep === s.timerPrep && s.timerSwitchEvery === 0,
-  )
+/** The values of a ready-made timer, as they are in the fields after picking it. */
+function presetValues(p: Preset): Partial<Settings> {
+  return p.id === 'pause'
+    ? { timerRest: p.rest, timerSwitchEvery: 0, timerAtoshi: false }
+    : {
+        timerSets: p.sets,
+        timerWork: p.work,
+        timerRest: p.rest,
+        timerPrep: p.prep,
+        timerSwitchEvery: 0,
+        timerAtoshi: Boolean(p.atoshi),
+      }
 }
 
-function Presets({
-  pauseOnly,
-  setPauseOnly,
-}: {
-  pauseOnly: boolean
-  setPauseOnly: (v: boolean) => void
-}) {
+/** ↻ – back to the values of the chosen ready-made timer, or to the default own timer. */
+function resetTimer(s: Settings) {
+  const preset = activePreset(s)
+  updateSettings(preset ? presetValues(preset) : { ...TIMER_DEFAULTS })
+}
+
+function Presets() {
   const settings = useSettings()
-  const active = activePreset(settings, pauseOnly)
+  const active = activePreset(settings)
   return (
     <section className="presets" aria-label="Predvolené časomiery">
       <h2 className="group-title">Predvolené časomiery</h2>
@@ -487,41 +481,26 @@ function Presets({
             aria-pressed={active?.id === p.id}
             onClick={() => {
               if (active?.id === p.id) {
-                setPauseOnly(false)
-                updateSettings({ ...(settings.timerBeforePreset ?? OWN_DEFAULTS), timerBeforePreset: null })
+                // a second tap: back to the own timer from before (or the defaults)
+                updateSettings({ ...TIMER_DEFAULTS, ...(settings.timerBeforePreset ?? {}), timerBeforePreset: null, timerPreset: null })
                 return
               }
-              const nextBeforePreset = active
-                ? settings.timerBeforePreset
-                : {
-                    timerSets: settings.timerSets,
-                    timerWork: settings.timerWork,
-                    timerRest: settings.timerRest,
-                    timerPrep: settings.timerPrep,
-                    timerSwitchEvery: settings.timerSwitchEvery,
-                    timerAtoshi: settings.timerAtoshi,
-                  }
-
-              if (p.id === 'pause') {
-                setPauseOnly(true)
-                updateSettings({
-                  timerBeforePreset: nextBeforePreset,
-                  timerRest: settings.timerRest > 0 ? settings.timerRest : p.rest,
-                  timerSwitchEvery: 0,
-                  timerAtoshi: false,
-                })
-              } else {
-                setPauseOnly(false)
-                updateSettings({
-                  timerBeforePreset: nextBeforePreset,
-                  timerSets: p.sets,
-                  timerWork: p.work,
-                  timerRest: p.rest,
-                  timerPrep: p.prep,
-                  timerSwitchEvery: 0,
-                  timerAtoshi: Boolean(p.atoshi),
-                })
-              }
+              updateSettings({
+                // remember the own values only when leaving them (not when switching presets)
+                timerBeforePreset: active
+                  ? settings.timerBeforePreset
+                  : {
+                      timerSets: settings.timerSets,
+                      timerWork: settings.timerWork,
+                      timerRest: settings.timerRest,
+                      timerPrep: settings.timerPrep,
+                      timerSwitchEvery: settings.timerSwitchEvery,
+                      timerSwitchSeconds: settings.timerSwitchSeconds,
+                      timerAtoshi: settings.timerAtoshi,
+                    },
+                timerPreset: p.id,
+                ...presetValues(p),
+              })
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
           >
@@ -534,11 +513,25 @@ function Presets({
   )
 }
 
+/** ↻ in the bottom right corner of the fields: the default values again. */
+function ResetButton() {
+  const settings = useSettings()
+  const preset = activePreset(settings)
+  const label = preset ? `Hodnoty časomiery ${preset.name} znova` : 'Predvolená časomiera znova'
+  return (
+    <button type="button" className="icon-button reset-button" aria-label={label} title={label} onClick={() => resetTimer(settings)}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+      </svg>
+    </button>
+  )
+}
+
 /** Sets, time of one set, rest, swap and countdown of the own timer (saved in the phone). */
 function CustomFields({ pauseOnly = false }: { pauseOnly?: boolean }) {
   const settings = useSettings()
   const swap = settings.timerSwitchEvery > 0
-  const preset = activePreset(settings, pauseOnly)
+  const preset = activePreset(settings)
 
   if (pauseOnly) {
     return (
@@ -548,12 +541,14 @@ function CustomFields({ pauseOnly = false }: { pauseOnly?: boolean }) {
             <span aria-hidden="true">{preset.icon}</span> <strong>{preset.name}</strong> · predvolená časomiera
           </p>
         )}
-        <div className="grid-2">
+        {/* ↻ in the same row as the field, on the right */}
+        <div className="grid-2 pause-row">
           <DurationField
             label="Dĺžka pauzy"
             value={settings.timerRest}
             onChange={(timerRest) => updateSettings({ timerRest: Math.max(0, timerRest) })}
           />
+          <ResetButton />
         </div>
       </>
     )
@@ -568,7 +563,16 @@ function CustomFields({ pauseOnly = false }: { pauseOnly?: boolean }) {
       )}
       <div className="grid-2">
         <NumberField label="Počet sérií" value={settings.timerSets} onChange={(timerSets) => updateSettings({ timerSets: Math.max(1, timerSets) })} step={1} min={1} />
-        <DurationField label="Čas série" value={settings.timerWork} onChange={(timerWork) => updateSettings({ timerWork: Math.max(1, timerWork) })} min={1} />
+        <DurationField
+          label="Čas série"
+          value={settings.timerWork}
+          onChange={(work) => {
+            const timerWork = Math.max(1, work)
+            // "Výmena po" follows the set time (half of it); changing "Výmena po" leaves the set time alone
+            updateSettings(swap ? { timerWork, timerSwitchEvery: Math.max(1, Math.round(timerWork / 2)) } : { timerWork })
+          }}
+          min={1}
+        />
         <DurationField label="Pauza medzi sériami" value={settings.timerRest} onChange={(timerRest) => updateSettings({ timerRest })} />
         <DurationField label="Odpočet pred začiatkom" value={settings.timerPrep} onChange={(timerPrep) => updateSettings({ timerPrep })} step={5} />
       </div>
@@ -600,7 +604,10 @@ function CustomFields({ pauseOnly = false }: { pauseOnly?: boolean }) {
           />
         </div>
       )}
-      {!preset?.plain && <AtoshiField />}
+      <div className="timer-fields-foot">
+        {!preset?.plain ? <AtoshiField /> : <span />}
+        <ResetButton />
+      </div>
     </>
   )
 }

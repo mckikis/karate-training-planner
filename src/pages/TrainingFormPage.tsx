@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import {
   byFavoriteThenOrder,
@@ -17,8 +17,9 @@ import {
   type Training,
   type TrainingItem,
   trainingTitle,
+  orderedTypes,
 } from '../model'
-import { addTrainingType, canEditTraining, isMine, me, saveTraining, useData } from '../cloud'
+import { addTrainingType, canEditTraining, isAdmin, isMine, me, saveTagOrder, saveTraining, useData } from '../cloud'
 import { clockAt, formatDate, formatDuration, sectionItems, todayIso, trainingPlan, trainingSeconds, variantCount } from '../time'
 import { DurationField, ItemVariants, Thumb, TopBar } from '../components'
 import { SortableList } from '../sortable'
@@ -41,7 +42,6 @@ import { FilterButton } from '../filterSheet'
 const DEFAULT_REST_AFTER = 0
 const DEFAULT_START_TIME = '17:00'
 const SHOW_FIRST = 7
-const NEW_TYPE = '__new__'
 
 function itemFromExercise(e: Exercise, section: Section, category?: Category): TrainingItem {
   const timeOnly = !!category?.timeOnly
@@ -300,7 +300,7 @@ export default function TrainingFormPage() {
     mainSeconds,
   })
   const at = (offset: number) => (startTime ? clockAt(startTime, offset) : formatDuration(offset))
-  const typeNames = [...TRAINING_TAGS, ...data.trainingTypes.map((t) => t.name).filter((n) => !TRAINING_TAGS.includes(n))]
+  const typeNames = orderedTypes([...TRAINING_TAGS, ...data.trainingTypes.map((t) => t.name)], data.tagOrder)
   // Show an old tag that is no longer in the list, so it is not lost when editing.
   const tags = typeNames.includes(tag) || !tag ? typeNames : [tag, ...typeNames]
 
@@ -367,24 +367,17 @@ export default function TrainingFormPage() {
         </div>
 
         <div className="grid-2">
-          <label className={`field ${missing.includes('tag') && !tag ? 'field-missing' : ''}`}>
+          <div className={`field ${missing.includes('tag') && !tag ? 'field-missing' : ''}`}>
             <span className="field-label">Typ tréningu *</span>
-            <select
+            <TypeSelect
               value={tag}
-              onChange={(e) => {
-                if (e.target.value === NEW_TYPE) setAddingType(true)
-                else setTag(e.target.value)
-              }}
-            >
-              <option value="" disabled>
-                Vyber typ
-              </option>
-              {tags.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-              <option value={NEW_TYPE}>+ Nový typ…</option>
-            </select>
-          </label>
+              types={tags}
+              onChange={setTag}
+              onNew={() => setAddingType(true)}
+              canReorder={isAdmin()}
+              onReorder={(list) => saveTagOrder(list.filter((t) => typeNames.includes(t)))}
+            />
+          </div>
           <label className="field">
             <span className="field-label">Tréner</span>
             <input value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Meno trénera" />
@@ -794,14 +787,15 @@ function TrainingCopyList({ onPick, onCancel }: { onPick: (t: Training) => void;
             const tint = tagClass(t.tag)
             return (
               <li key={t.id}>
-                <button type="button" className={`row training-row copy-row ${tint ? `tinted ${tint}` : ''}`} onClick={() => onPick(t)}>
+                <button type="button" className="row training-row copy-row" onClick={() => onPick(t)}>
                   <span className="row-main">
                     <span className="row-title">{trainingTitle(t)}</span>
                     <span className="row-sub">
                       {formatDate(t.date)}
-                      {t.group && ` · ${t.group}`} · {t.tag}
+                      {t.group && ` · ${t.group}`}
                       {!isMine(t) && ` · ${t.createdByName}`}
                     </span>
+                    {t.tag && <span className={`tag ${tint ? `tinted ${tint}` : ''}`}>{t.tag}</span>}
                   </span>
                   <span className="row-time">{formatDuration(trainingPlan(t).total)}</span>
                 </button>
@@ -870,6 +864,107 @@ function PauseAfter({ seconds, clock, onChange }: { seconds: number; clock: stri
           ))}
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Type of the training: a list that opens under the field. The admin moves a type up or down
+ * by holding it a moment and dragging; the order is the same for everybody.
+ */
+function TypeSelect({
+  value,
+  types,
+  onChange,
+  onNew,
+  canReorder,
+  onReorder,
+}: {
+  value: string
+  types: string[]
+  onChange: (type: string) => void
+  onNew: () => void
+  canReorder: boolean
+  onReorder: (types: string[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  // the tap at the end of a drag must not pick the type
+  const draggedAt = useRef(0)
+
+  useEffect(() => {
+    if (!open) return
+    function onDown(e: PointerEvent) {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [open])
+
+  function pick(type: string) {
+    if (Date.now() - draggedAt.current < 400) return
+    onChange(type)
+    setOpen(false)
+  }
+
+  const option = (type: string) => (
+    <button
+      type="button"
+      className={`type-option ${type === value ? 'type-option-on' : ''}`}
+      onClick={() => pick(type)}
+    >
+      <span className={`tag-dot tinted ${tagClass(type)}`} aria-hidden="true" />
+      <span className="type-option-name">{type}</span>
+      {type === value && <span aria-hidden="true">✓</span>}
+    </button>
+  )
+
+  return (
+    <div className="type-select" ref={box}>
+      <button type="button" className="type-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {value ? (
+          <>
+            <span className={`tag-dot tinted ${tagClass(value)}`} aria-hidden="true" />
+            <span className="type-button-text">{value}</span>
+          </>
+        ) : (
+          <span className="type-button-text muted">Vyber typ</span>
+        )}
+        <span className={`equipment-caret ${open ? 'equipment-caret-open' : ''}`} aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="type-panel">
+          {canReorder ? (
+            <SortableList
+              className="type-list"
+              items={types}
+              getId={(type) => type}
+              pressToDrag
+              onDragging={(dragging) => {
+                if (!dragging) draggedAt.current = Date.now()
+              }}
+              onReorder={onReorder}
+              renderItem={(type) => option(type)}
+            />
+          ) : (
+            <ul className="type-list">
+              {types.map((type) => (
+                <li key={type}>{option(type)}</li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            className="type-option type-new"
+            onClick={() => {
+              setOpen(false)
+              onNew()
+            }}
+          >
+            + Nový typ…
+          </button>
+        </div>
+      )}
     </div>
   )
 }

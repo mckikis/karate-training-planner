@@ -12,16 +12,16 @@
   --radius: 14px;
 
   /* Colours of training types (pastel). Change them here. */
-  --tag-kumite-udery: #f6c1cc;
-  --tag-kumite-kopy: #b9dcf7;
-  --tag-kumite-zmiesany: #e6d8cc;
-  --tag-kumite-taktika: #d2c4f5;
-  --tag-kata: #c8e7f0;
-  --tag-kondicia: #ffd8a8;
-  --tag-silovy: #f3c6a5;
-  --tag-plyometria: #bfe8cf;
+  --tag-kumite-udery: #cb7087;
+  --tag-kumite-kopy: #774d78;
+  --tag-kumite-zmiesany: #d96868;
+  --tag-kumite-taktika: #659287;
+  --tag-kumite-obrana: #a98b76;
+  --tag-kata: #ffefd2;
+  --tag-kondicia: #daa464;
+  --tag-silovy: #66a3bf;
+  --tag-plyometria: #91ae6e;
   --tag-pripravka: #fbefa8;
-  /* Types added by coaches get one of these colours */
   --tag-custom-0: #e8c5e5;
   --tag-custom-1: #cfe3b5;
   --tag-custom-2: #b5d3e3;
@@ -230,6 +230,21 @@ textarea {
   border-radius: 12px;
   background: var(--text);
   color: var(--bg);
+}
+
+/* the same grey for the placeholder and the magnifier */
+.search::placeholder {
+  color: #8a8f9c;
+  opacity: 1;
+}
+
+/* magnifier on the right – it goes away together with "Hľadať…" when the coach types */
+.search:placeholder-shown {
+  padding-right: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%238a8f9c' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 20px 20px;
 }
 
 .chips {
@@ -1226,6 +1241,7 @@ textarea {
 .tint-kumite-kopy { --tint: var(--tag-kumite-kopy); }
 .tint-kumite-zmiesany { --tint: var(--tag-kumite-zmiesany); }
 .tint-kumite-taktika { --tint: var(--tag-kumite-taktika); }
+.tint-kumite-obrana { --tint: var(--tag-kumite-obrana); }
 .tint-kata { --tint: var(--tag-kata); }
 .tint-kondicia { --tint: var(--tag-kondicia); }
 .tint-silovy { --tint: var(--tag-silovy); }
@@ -1240,7 +1256,15 @@ textarea {
 
 .tinted {
   background: var(--tint);
-  color: var(--tint-text);
+  color: var(--tint-ink, var(--tint-text));
+}
+
+/* dark colours get white text */
+.tint-kumite-udery,
+.tint-kumite-kopy,
+.tint-kumite-zmiesany,
+.tint-kumite-taktika {
+  --tint-ink: #ffffff;
 }
 
 .tinted .row-sub {
@@ -2163,9 +2187,9 @@ button.plan-row:focus-visible {
 /* ---------- Equipment of an exercise ---------- */
 
 :root {
-  --dot-karate: #e5484d;
-  --dot-strength: #3e8cf0;
-  --dot-plyo: #3fbf6f;
+  --dot-karate: #d96868;
+  --dot-strength: #3368a0;
+  --dot-plyo: #91ae6e;
   --dot-other: #f2c230;
 }
 
@@ -2883,4 +2907,228 @@ button.plan-row:focus-visible {
   .filter-closing .filter-backdrop {
     animation: none;
   }
+}
+
+/* ---------- List of trainings: grey card, only the type is coloured ---------- */
+
+.training-row .tag.tinted {
+  background: var(--tint);
+  color: var(--tint-ink, var(--tint-text));
+}
+
+/* ---------- Fields and buttons without borders: a lighter grey fill ---------- */
+
+:root {
+  --field: #3b404d; /* fill of inputs, selects and plain buttons */
+  --hide-fill: #354d72; /* Skryť – calm blue */
+  --delete-fill: #6b3a45; /* Vymazať – calm red */
+}
+
+.field input,
+.field select,
+.field textarea,
+.spin,
+.equipment-button,
+.type-button,
+.inline-form input,
+.equipment-own input {
+  border: 0;
+  background: var(--field);
+}
+
+.field .spin input {
+  background: transparent;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible,
+.inline-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.spin:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.spin-buttons {
+  border-left-color: rgba(255, 255, 255, 0.08);
+}
+
+.spin-buttons button + button {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.button-ghost {
+  border: 0;
+  background: var(--field);
+}
+
+.button-danger-ghost {
+  border: 0;
+  background: var(--delete-fill);
+  color: #ffd9df;
+}
+
+.action-row .button-ghost,
+.select-bar .button-ghost {
+  background: var(--hide-fill);
+}
+
+/* ready-made timers: no border, emoji and name in the middle */
+.preset {
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  text-align: center;
+}
+
+/* ---------- Type of training: own dropdown (the admin can move the types) ---------- */
+
+.type-select {
+  position: relative;
+}
+
+.type-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.type-button-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.type-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 15;
+  width: max(100%, 240px);
+  max-width: calc(100vw - 32px);
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  animation: fade-in 0.15s ease-out;
+}
+
+.type-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.type-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.type-option-on {
+  background: var(--selected);
+}
+
+.type-option-name {
+  flex: 1;
+}
+
+.type-new {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* holding a type a moment lets the admin move it: no text selection or iPhone menu */
+.press-drag {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.press-drag.dragging .type-option {
+  background: var(--selected);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* Atoshi baraku on the left, ↻ (default values again) in the bottom right corner */
+.timer-fields-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.timer-fields-foot .check-line {
+  flex: 1;
+  margin: 0;
+}
+
+.reset-button {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* "Pauza": ↻ next to "Dĺžka pauzy", level with the field */
+.pause-row {
+  align-items: end;
+}
+
+.pause-row .reset-button {
+  justify-self: end;
+  align-self: end;
+  margin-bottom: 1px;
+}
+
+/* "Vyskúšať bez kľúča" under the login form */
+.login-test {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.login-or::before,
+.login-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--selected);
+}
+
+.login-test .hint {
+  margin: 0;
+  text-align: center;
 }

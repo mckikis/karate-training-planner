@@ -42,6 +42,17 @@ Pravidlá pre kľúče:
 - **jeden kľúč = jeden tréner**. S rovnakým kľúčom sa ten istý tréner prihlási aj na inom telefóne a vidí svoje cviky a tréningy;
 - keď kľúč zo zoznamu vymažeš, ten tréner stratí prístup (jeho cviky a tréningy v databáze ostanú).
 
+## 5. Skúšobné prihlásenie (bez kľúča)
+
+Na prihlasovacej obrazovke je tlačidlo **Vyskúšať bez kľúča** – napr. pre vyučujúceho, ktorý appku skúša.
+Prihlási ho skúšobným kľúčom `skuska-katsudo-2026` (je v kóde, `src/cloud.ts` → `TEST_KEY`) s menom,
+ktoré napíše, inak ako **Tester**.
+
+- **Zapnúť:** vo `config/access` pridaj `skuska-katsudo-2026` do poľa `keys` (nikdy nie do `adminKeys`).
+- Tester má práva bežného trénera: vidí klubové cviky a verejné tréningy, vytvorí si vlastné, cudzie neupraví.
+- Kľúč je v kóde, takže ho môže použiť ktokoľvek, kto appku otvorí; všetci testeri zdieľajú jeden účet.
+- **Vypnúť:** kľúč z `keys` vymaž. Tlačidlo potom napíše, že skúšobné prihlásenie je vypnuté.
+
 ## Ako to funguje v appke
 
 | Čo | Tréner | Správca (kľúč v `adminKeys`) |

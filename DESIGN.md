@@ -63,7 +63,7 @@ erDiagram
 | `trainings` | `name`, `description`, `date`, `startTime`, `tag`, `group`, `items`, `warmupSeconds`, `cooldownSeconds`, `done`, `doneAt`, `coach`, `mainText` + `mainSeconds` (hlavná časť napísaná ručne), `private`, autor | všetci; mení autor alebo správca |
 | `trainingTypes` | vlastné typy tréningov | všetci |
 | `equipment` | vybavenie pridané trénermi: `name`, `group` (karate / strength / plyo / other = farba bodky) | všetci; mení autor alebo správca |
-| `appSettings/global` | `starterSeeded` – predvolené dáta už sú vo Firebase; `removedStarter` – predvolené položky, ktoré správca vymazal | číta každý, zapisuje správca |
+| `appSettings/global` | `starterSeeded` – predvolené dáta už sú vo Firebase; `removedStarter` – predvolené položky, ktoré správca vymazal; `tagOrder` – poradie typov tréningu (posúva správca) | číta každý, zapisuje správca |
 | `media/{id}/chunks/{n}` | obrázok alebo video rozdelené na kúsky po 900 kB | všetci; maže autor alebo správca |
 
 Autor = `createdBy` (uid) a `createdByName` (meno). Predvolené položky majú `createdBy = 'starter'`.

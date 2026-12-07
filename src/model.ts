@@ -158,11 +158,11 @@ export const TRAINING_TAGS = [
   'Kumite - kopy',
   'Kumite - zmiešaný',
   'Kumite - taktika',
+  'Kumite - obrana',
   'Kata',
   'Kondícia',
   'Silový',
   'Plyometria',
-  'Prípravka',
 ]
 
 const TAG_CLASSES: Record<string, string> = {
@@ -170,11 +170,22 @@ const TAG_CLASSES: Record<string, string> = {
   'Kumite - kopy': 'tint-kumite-kopy',
   'Kumite - zmiešaný': 'tint-kumite-zmiesany',
   'Kumite - taktika': 'tint-kumite-taktika',
+  'Kumite - obrana': 'tint-kumite-obrana',
   'Kata': 'tint-kata',
   'Kondícia': 'tint-kondicia',
   'Silový': 'tint-silovy',
   'Plyometria': 'tint-plyometria',
-  'Prípravka': 'tint-pripravka',
+  'Prípravka': 'tint-pripravka', // older trainings – "Prípravka" is a group now (Pre koho)
+}
+
+/** Types in the order the admin set (appSettings/global.tagOrder); types not in it go last. */
+export function orderedTypes(names: string[], order: string[]): string[] {
+  const unique = [...new Set(names)]
+  const at = (name: string) => {
+    const i = order.indexOf(name)
+    return i === -1 ? order.length + unique.indexOf(name) : i
+  }
+  return unique.sort((a, b) => at(a) - at(b))
 }
 
 /** Types of older app versions → the current names. */

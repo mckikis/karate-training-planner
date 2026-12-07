@@ -110,6 +110,8 @@ export interface Data {
   trainings: Training[]
   trainingTypes: TrainingType[]
   equipment: CustomEquipment[]
+  /** Order of the training types (the admin moves them in the list). */
+  tagOrder: string[]
 }
 
 /** Equipment a coach added (with the colour group they picked) – everybody can tick it. */
@@ -151,6 +153,7 @@ const raw = {
   prefs: EMPTY_PREFS,
   removedStarter: new Set<string>(), // starter items the admin deleted – not added again
   starterSeeded: false, // starterData.ts was already written to Firebase once – Firebase is the truth now
+  tagOrder: [] as string[], // order of the training types, set by the admin
   settingsFromServer: false,
 }
 
@@ -167,7 +170,7 @@ function isFromServer(name: Shared) {
 }
 
 let session: Session = { status: 'loading' }
-let data: Data = { ready: false, categories: [], exercises: [], trainings: [], trainingTypes: [], equipment: [] }
+let data: Data = { ready: false, categories: [], exercises: [], trainings: [], trainingTypes: [], equipment: [], tagOrder: [] }
 let errorMessage = ''
 const listeners = new Set<() => void>()
 
@@ -194,6 +197,7 @@ function computeData() {
     ready: SHARED.every(isLoaded),
     trainingTypes: raw.trainingTypes,
     equipment: raw.equipment,
+    tagOrder: raw.tagOrder,
     categories,
     exercises: withParents(raw.exercises).map((e) => {
       const own = p.timing[e.id]
@@ -393,6 +397,25 @@ export async function login(name: string, key: string): Promise<void> {
   }
 }
 
+/**
+ * Test login ("Vyskúšať bez kľúča") – e.g. for the teacher who checks the app. The key is in the
+ * code, so anybody can use it: the admin adds it to config/access → keys (never to adminKeys), and
+ * removes it again to switch the test login off. The tester has the rights of an ordinary coach.
+ */
+export const TEST_KEY = 'skuska-katsudo-2026'
+
+export async function loginAsTester(name: string): Promise<void> {
+  try {
+    await login(name.trim() || 'Tester', TEST_KEY)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (message.startsWith('Neplatný prihlasovací kľúč')) {
+      throw new Error('Skúšobné prihlásenie je teraz vypnuté. Požiadaj správcu appky o prihlasovací kľúč.')
+    }
+    throw error
+  }
+}
+
 /** Logs out and deletes the copy of the data in this phone. The login screen appears at once. */
 export async function logout() {
   stopListening()
@@ -462,6 +485,7 @@ function stopListening() {
   raw.prefs = EMPTY_PREFS
   raw.removedStarter = new Set()
   raw.starterSeeded = false
+  raw.tagOrder = []
   raw.settingsFromServer = false
   computeData()
 }
@@ -529,6 +553,8 @@ function startListening(member: Member) {
       (snap) => {
         raw.removedStarter = new Set((snap.data()?.removedStarter as string[] | undefined) ?? [])
         raw.starterSeeded = snap.data()?.starterSeeded === true
+        raw.tagOrder = (snap.data()?.tagOrder as string[] | undefined) ?? []
+        computeData()
         if (!snap.metadata.fromCache) raw.settingsFromServer = true
         maybeSyncStarter(member)
       },
@@ -911,6 +937,14 @@ export function setCategoryPrivate(category: Category, isPrivate: boolean) {
 // ---------- Training types ----------
 
 /** A new training type, everybody can use it. Returns its name. */
+/** The admin's order of the training types – for everybody. */
+export function saveTagOrder(names: string[]) {
+  if (!isAdmin()) return
+  raw.tagOrder = names
+  computeData()
+  background(setDoc(doc(fs, 'appSettings', 'global'), { tagOrder: names }, { merge: true }))
+}
+
 /** New equipment with its colour – saved for everybody at once. Returns its name. */
 export function addEquipment(name: string, group: EquipmentGroup): string {
   const member = me()

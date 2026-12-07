@@ -1,11 +1,22 @@
 import { useState } from 'react'
-import { login } from '../cloud'
+import { login, loginAsTester } from '../cloud'
 
 export default function LoginPage({ error: startError }: { error?: string }) {
   const [name, setName] = useState('')
   const [key, setKey] = useState('')
   const [error, setError] = useState(startError ?? '')
   const [busy, setBusy] = useState(false)
+
+  async function tryWithoutKey() {
+    setBusy(true)
+    setError('')
+    try {
+      await loginAsTester(name)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Prihlásenie sa nepodarilo.')
+      setBusy(false)
+    }
+  }
 
   async function submit() {
     setBusy(true)
@@ -53,7 +64,7 @@ export default function LoginPage({ error: startError }: { error?: string }) {
             required
           />
         </label>
-        <p className="hint">S tým istým kľúčom sa prihlásiš aj na inom telefóne a uvidíš svoje cviky a tréningy.</p>
+        {/* <p className="hint">S tým istým kľúčom sa prihlásiš aj na inom telefóne a uvidíš svoje cviky a tréningy.</p> */} 
 
         {error && <p className="error" role="alert">{error}</p>}
 
@@ -61,6 +72,17 @@ export default function LoginPage({ error: startError }: { error?: string }) {
           {busy ? 'Prihlasujem…' : 'Prihlásiť sa'}
         </button>
       </form>
+
+      <div className="login-test">
+        <span className="login-or">alebo</span>
+        <button type="button" className="button button-ghost button-wide" onClick={tryWithoutKey} disabled={busy}>
+          Vyskúšať bez kľúča
+        </button>
+        <p className="hint">
+          Prihlási ťa ako skúšobného trénera{name.trim() ? ` s menom ${name.trim()}` : ' (Tester)'}. Môžeš si vytvoriť
+          vlastné cviky a tréningy, cudzie neupravíš.
+        </p>
+      </div>
     </div>
   )
 }

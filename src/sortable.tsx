@@ -28,21 +28,31 @@ export function SortableList<T>({
   onReorder,
   renderItem,
   className = 'list',
+  pressToDrag = false,
+  onDragging,
 }: {
   items: T[]
   getId: (item: T) => string | number
   onReorder: (items: T[]) => void
   renderItem: (item: T, handle: ReactNode, index: number) => ReactNode
   className?: string
+  /** The whole row moves after a long press (no ⠿ handle); a short tap stays a tap. */
+  pressToDrag?: boolean
+  /** Told when dragging starts and stops (e.g. to ignore the tap at the end of a drag). */
+  onDragging?: (dragging: boolean) => void
 }) {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(
+      PointerSensor,
+      pressToDrag ? { activationConstraint: { delay: 400, tolerance: 8 } } : { activationConstraint: { distance: 4 } },
+    ),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
   // dnd-kit needs ids that are not 0, so we use "s1", "s2", …
   const ids = items.map((item) => `s${getId(item)}`)
 
   function onDragEnd(event: DragEndEvent) {
+    onDragging?.(false)
     const { active, over } = event
     if (!over || active.id === over.id) return
     const from = ids.indexOf(String(active.id))
@@ -55,12 +65,17 @@ export function SortableList<T>({
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+      onDragStart={() => {
+        navigator.vibrate?.(20)
+        onDragging?.(true)
+      }}
+      onDragCancel={() => onDragging?.(false)}
       onDragEnd={onDragEnd}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className={className}>
           {items.map((item, index) => (
-            <SortableItem key={ids[index]} id={ids[index]}>
+            <SortableItem key={ids[index]} id={ids[index]} wholeRow={pressToDrag}>
               {(handle) => renderItem(item, handle, index)}
             </SortableItem>
           ))}
@@ -70,7 +85,15 @@ export function SortableList<T>({
   )
 }
 
-function SortableItem({ id, children }: { id: string; children: (handle: ReactNode) => ReactNode }) {
+function SortableItem({
+  id,
+  wholeRow,
+  children,
+}: {
+  id: string
+  wholeRow: boolean
+  children: (handle: ReactNode) => ReactNode
+}) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id })
 
@@ -98,6 +121,20 @@ function SortableItem({ id, children }: { id: string; children: (handle: ReactNo
       </svg>
     </button>
   )
+
+  if (wholeRow) {
+    return (
+      <li
+        ref={setNodeRef}
+        style={style}
+        className={`press-drag ${isDragging ? 'dragging' : ''}`}
+        {...attributes}
+        {...listeners}
+      >
+        {children(null)}
+      </li>
+    )
+  }
 
   return (
     <li ref={setNodeRef} style={style} className={isDragging ? 'dragging' : undefined}>

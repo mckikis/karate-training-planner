@@ -78,7 +78,7 @@ export default function SettingsPage() {
       <section className="card">
         <h2 className="card-title">Časomiera</h2>
         <VolumeSlider />
-        <p className="hint">Hlasitosť platí len v tomto telefóne. Pri iPhone vypni tichý režim, inak časomiera nepípa.</p>
+        <p className="hint">Na mobile vypni tichý režim, inak časomiera nepípa.</p>
       </section>
     </div>
   )

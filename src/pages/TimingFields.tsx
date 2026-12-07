@@ -15,7 +15,16 @@ export function TimingFields<T extends Timing>({
   onChange: (value: T) => void
   timeOnly?: boolean
 }) {
-  const set = (patch: Partial<Timing>) => onChange({ ...value, ...patch })
+  const set = (patch: Partial<Timing>) => {
+    const next = { ...value, ...patch }
+    // While the swap is on, "Výmena po" follows the set: half of it. Changing "Výmena po" itself
+    // leaves the set alone (the swap does not have to be in the middle).
+    const workChanged = 'workSeconds' in patch || 'reps' in patch || 'secondsPerRep' in patch || 'mode' in patch
+    if (workChanged && !('switchEvery' in patch) && (value.switchEvery ?? 0) > 0) {
+      next.switchEvery = Math.max(1, Math.round(workPerSet(next) / 2))
+    }
+    onChange(next)
+  }
 
   return (
     <div className="timing">

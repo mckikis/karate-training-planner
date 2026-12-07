@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { byOrder, tagClass, TRAINING_GROUPS, TRAINING_TAGS, type Training, trainingTitle } from '../model'
+import { byOrder, orderedTypes, tagClass, TRAINING_GROUPS, TRAINING_TAGS, type Training, trainingTitle } from '../model'
 import { me, saveOrder, useData } from '../cloud'
 import { exerciseCount, formatDate, formatDuration, trainingPlan } from '../time'
 import { EmptyState, Footer, PageHeader, SettingsLink } from '../components'
@@ -64,9 +64,10 @@ export default function TrainingsPage() {
   const hidden = trainings.filter((t) => t.hidden && matches(t)).sort(sortFn)
   // Older trainings may have a type that is no longer in the list – offer it in the filter too.
   // Built-in types, types added by coaches, and old types still used by some training.
-  const tags = [
-    ...new Set([...TRAINING_TAGS, ...data.trainingTypes.map((t) => t.name), ...trainings.map((t) => t.tag).filter(Boolean)]),
-  ]
+  const tags = orderedTypes(
+    [...TRAINING_TAGS, ...data.trainingTypes.map((t) => t.name), ...trainings.map((t) => t.tag).filter(Boolean)],
+    data.tagOrder,
+  )
   // Dragging only makes sense in the user's own order with nothing filtered out.
   const canSort = allActive.length > 1 && sortBy === 'custom' && !filtering
 
@@ -289,7 +290,7 @@ function TrainingFilterSheet({
 
 function TrainingRow({ training: t, handle }: { training: Training; handle?: ReactNode }) {
   const tint = tagClass(t.tag)
-  const className = `row training-row ${tint ? `tinted ${tint}` : ''}`
+  const className = 'row training-row'
   const content = (
     <>
       <span className="row-main">
@@ -305,7 +306,7 @@ function TrainingRow({ training: t, handle }: { training: Training; handle?: Rea
         {t.description && <span className="row-desc">{t.description}</span>}
         <span className="row-sub">Autor: {t.createdByName}</span>
         <span className="tag-row">
-          {t.tag && <span className="tag">{t.tag}</span>}
+          {t.tag && <span className={`tag ${tint ? `tinted ${tint}` : ''}`}>{t.tag}</span>}
           {t.group && <span className="tag">{t.group}</span>}
           {t.done && <span className="tag tag-done">✓ Odtrénovaný</span>}
         </span>

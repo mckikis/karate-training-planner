@@ -19,6 +19,8 @@ export interface Settings {
   timerVolume: number // loudness of the timer beeps in % (0–100); each coach sets it in their own phone
   /** Own timer values before a ready-made timer (Tabata…) was picked – a second tap brings them back. */
   timerBeforePreset: TimerValues | null
+  /** The ready-made timer that is chosen (Tabata, Pauza…), null = own timer. */
+  timerPreset: string | null
 }
 
 export interface TimerValues {
@@ -27,7 +29,19 @@ export interface TimerValues {
   timerRest: number
   timerPrep: number
   timerSwitchEvery: number
+  timerSwitchSeconds?: number
   timerAtoshi: boolean
+}
+
+/** The own timer when the Časomiera opens for the first time, and after the ↻ button. */
+export const TIMER_DEFAULTS: Required<TimerValues> = {
+  timerSets: 3,
+  timerWork: 90,
+  timerRest: 30,
+  timerPrep: 10,
+  timerSwitchEvery: 45,
+  timerSwitchSeconds: 5,
+  timerAtoshi: false,
 }
 
 const KEY = 'karate-training-planner-settings'
@@ -36,20 +50,15 @@ const DEFAULTS: Settings = {
   bigTrainingMedia: false,
   othersExercises: false,
   othersTrainings: false,
-  timerSets: 4,
-  timerWork: 90,
-  timerRest: 30,
-  timerPrep: 10,
-  timerSwitchEvery: 45,
-  timerSwitchSeconds: 5,
-  timerAtoshi: false,
-  timerDefaults: 3,
+  ...TIMER_DEFAULTS,
+  timerDefaults: 4,
   timerVolume: 70, // a little louder than the beeps before this setting existed
   timerBeforePreset: null,
+  timerPreset: null,
 }
 
 /** Raise when the timer defaults change: phones that saved older values get the new ones once. */
-const TIMER_DEFAULTS_VERSION = 3
+const TIMER_DEFAULTS_VERSION = 4
 
 function load(): Settings {
   try {
@@ -57,12 +66,9 @@ function load(): Settings {
     if (saved.timerDefaults !== TIMER_DEFAULTS_VERSION) {
       return {
         ...saved,
-        timerSets: DEFAULTS.timerSets,
-        timerWork: DEFAULTS.timerWork,
-        timerRest: DEFAULTS.timerRest,
-        timerPrep: DEFAULTS.timerPrep,
-        timerSwitchEvery: DEFAULTS.timerSwitchEvery,
-        timerSwitchSeconds: DEFAULTS.timerSwitchSeconds,
+        ...TIMER_DEFAULTS,
+        timerBeforePreset: null,
+        timerPreset: null,
         timerDefaults: TIMER_DEFAULTS_VERSION,
       }
     }

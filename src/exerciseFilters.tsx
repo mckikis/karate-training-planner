@@ -137,7 +137,7 @@ export function ExerciseFilterSheet({
 
       <FilterSection title="Vybavenie">
         <FilterOption on={draft.equipment.length === 0} onClick={() => set({ equipment: [] })}>
-          Hocijaké
+          Všetky
         </FilterOption>
         <FilterOption on={draft.equipment.includes(NO_EQUIPMENT)} onClick={() => set({ equipment: toggleIn(draft.equipment, NO_EQUIPMENT) })}>
           Bez vybavenia

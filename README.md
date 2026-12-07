@@ -11,6 +11,8 @@ Webová aplikácia pre trénerov karate klubu **Katsudo Sabinov**. Tréneri si v
 - **Časomiera** – odpočet na celú obrazovku: vlastné série a pauzy alebo celý tréning cvik po cviku a s pípaním.
 - **Spoločné dáta** – tréner sa prihlási menom a prihlasovacím kľúčom od správcu. Cviky a tréningy sa zdieľajú medzi trénermi (súkromné vidí len autor), appka funguje aj bez internetu.
 
+**Vyskúšanie bez prihlasovacieho kľúča:** na prihlasovacej obrazovke ťukni na **Vyskúšať bez kľúča** (prihlási ťa ako skúšobného trénera).
+
 ## Inštalácia do telefónu
 
 - **iPhone:** otvor adresu v Safari → Zdieľať → **Pridať na plochu**.
